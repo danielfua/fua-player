@@ -11,6 +11,27 @@ const $=id=>document.getElementById(id);let lastSignature='',titles=[],filter='a
 const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function button(text,cls,fn){const b=el('button',cls,text);b.onclick=fn;return b}
+// Nome do elenco cortado com reticências: no hover, rola para o lado e mostra o nome inteiro.
+// Só anima quando o texto realmente não cabe (scrollWidth > clientWidth).
+// O title serve de fallback (tooltip) e para quem usa prefers-reduced-motion.
+function marqueeCastName(node){
+ if(!node||node._marqueeBound)return;node._marqueeBound=true;node.title=node.textContent;
+ let frame=0,timer=0;
+ const stop=()=>{cancelAnimationFrame(frame);clearTimeout(timer);node.scrollLeft=0;node.style.textAlign='';};
+ const start=()=>{
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  // Nomes curtos ficam centralizados; ao rolar, alinha à esquerda para começar do início.
+  node.style.textAlign='left';
+  const distance=node.scrollWidth-node.clientWidth;if(distance<=0){node.style.textAlign='';return;}
+  timer=setTimeout(()=>{
+   const startTime=performance.now(),duration=Math.max(900,distance*28);
+   const step=now=>{const p=Math.min(1,(now-startTime)/duration);node.scrollLeft=distance*p;if(p<1)frame=requestAnimationFrame(step);else timer=setTimeout(()=>{node.scrollLeft=0;},600);};
+   frame=requestAnimationFrame(step);
+  },350);
+ };
+ node.addEventListener('mouseenter',start);node.addEventListener('mouseleave',stop);
+ node.addEventListener('focus',start);node.addEventListener('blur',stop);
+}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6000)}
 let refreshOpenEpisodes=null;
 async function refreshAfterPlayback(){await fetch("/api/maintenance/flush",{method:"POST"}).catch(()=>{});while(refreshing)await new Promise(resolve=>setTimeout(resolve,50));await load();}
@@ -193,7 +214,7 @@ function recommendationSummary(g,loadLocal=false){
   card.setAttribute('aria-label','Ver perfil de '+person.name+' no TMDB');
   const placeholder=()=>{const p=el('span','recommendation-person-placeholder',person.name.slice(0,1));p.setAttribute('aria-hidden','true');return p;};
   if(person.photo){const image=el('img');image.src=person.photo;image.alt='';image.loading='lazy';image.decoding='async';retryCastPhoto(image,placeholder);card.append(image);}else card.append(placeholder());
-  card.append(el('strong','',person.name),el('small','recommendation-character',person.character||''));
+  const nameEl=el('strong','',person.name),characterEl=el('small','recommendation-character',person.character||'');marqueeCastName(nameEl);marqueeCastName(characterEl);card.append(nameEl,characterEl);
   card.setAttribute('aria-label',person.name+(person.character?' · '+person.character:'')+' · Ver perfil no TMDB');row.append(card);
  }
  section.append(controls,row);layout.append(section);return layout;
@@ -255,7 +276,7 @@ async function enrichDetail(g,content,page){let extra=bundledDetails.titles[g.ke
  const credits=el('div','detail-credits');if(extra.directors?.length)credits.append(el('p','', 'Direção: '+extra.directors.join(', ')));if(extra.creators?.length)credits.append(el('p','', 'Criação: '+extra.creators.join(', ')));if(credits.children.length)content.append(credits);
  const item=g.resume||g.items[0];let tech=item?bundledDetails.files[item.id]:null;try{const r=item?await fetch('/api/shelf/file/'+item.id):null;if(r?.ok)tech=await r.json()}catch{}if(selected!==g.key||page.hidden)return;if(tech){const block=el('details','file-specs');block.append(el('summary','', 'Dados do arquivo · '+[technicalLabel(tech),audioLabel(tech)].filter(Boolean).join(' · ')),technicalPanel(tech));content.append(block)}
  if(g.type!=='tv'&&extra.cast?.length)page.insertBefore(castSection(extra.cast,'Elenco'),page.querySelector('.episode-section')); }
-function castSection(people,label){const extra={cast:people};const cast=el('section','cast-section');cast.setAttribute('aria-label',label);cast.append(el('h2','',label));const row=el('div','cast-row');for(const person of extra.cast){const card=el(person.id?'a':'article','cast-card');if(person.id){card.href='https://www.themoviedb.org/person/'+person.id;card.target='_blank';card.rel='noopener noreferrer';card.setAttribute('aria-label','Ver perfil de '+person.name+' no TMDB')}if(person.photo){const photo=el('img');photo.src=person.photo;photo.alt='';photo.loading='lazy';retryCastPhoto(photo,()=>el('span','cast-placeholder',person.name.slice(0,1)));card.append(photo)}else card.append(el('span','cast-placeholder',person.name.slice(0,1)));card.append(el('strong','',person.name),el('small','',person.character));row.append(card)}cast.append(row);return cast;}
+function castSection(people,label){const extra={cast:people};const cast=el('section','cast-section');cast.setAttribute('aria-label',label);cast.append(el('h2','',label));const row=el('div','cast-row');for(const person of extra.cast){const card=el(person.id?'a':'article','cast-card');if(person.id){card.href='https://www.themoviedb.org/person/'+person.id;card.target='_blank';card.rel='noopener noreferrer';card.setAttribute('aria-label','Ver perfil de '+person.name+' no TMDB')}if(person.photo){const photo=el('img');photo.src=person.photo;photo.alt='';photo.loading='lazy';retryCastPhoto(photo,()=>el('span','cast-placeholder',person.name.slice(0,1)));card.append(photo)}else card.append(el('span','cast-placeholder',person.name.slice(0,1)));const nameEl=el('strong','',person.name),characterEl=el('small','',person.character);marqueeCastName(nameEl);marqueeCastName(characterEl);card.append(nameEl,characterEl);row.append(card)}cast.append(row);return cast;}
 
 let libraryScroll=0,libraryFocus=null;
 function leaveDetails(){const d=$('details');d.hidden=true;selected=null;document.body.classList.remove('view-details');document.querySelector('body>main:not(#details)').hidden=false;requestAnimationFrame(()=>{window.scrollTo(0,libraryScroll);if(libraryFocus?.isConnected)libraryFocus.focus({preventScroll:true})});heroDeadline=Date.now()+8000;load()}

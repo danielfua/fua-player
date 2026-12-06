@@ -147,6 +147,7 @@ local previewWidth=math.floor(math.max(240,math.min(960,tonumber(previewSettings
 local preview={wanted=nil}
 local draw
 local castPeople,castLoading,castLoaded,castGeneration,castOffset={},false,false,0,0
+local castMarqueeSlot,castMarqueeSince=0,0
 local castScope,castFallback="",false
 local castAttempts,castRetry=0,nil
 local castLift,castPhotos,castScroll=0,{},0
@@ -166,6 +167,39 @@ local function castEllipsis(value,width,size)
   used=used+weight*size;chars[#chars+1]=char
  end
  return table.concat(chars)
+end
+-- Nome do elenco no player: no hover, rola para o lado e mostra o nome inteiro.
+-- O OSD do mpv não tem scrollLeft; aqui a janela de caracteres desliza com o tempo.
+-- Nome curto cabe e não anima. Nome longo espera 0.35s, rola, pausa 0.6s no fim e repete.
+local function castTextWidth(value,size)
+ local used=0
+ for char in tostring(value or ''):gmatch('[%z\1-\127\194-\244][\128-\191]*')do
+  local weight=char:byte()>=227 and 1 or (char:match('[ilI%., ]')and .3 or .59)
+  used=used+weight*size
+ end
+ return used
+end
+local function castMarqueeWindow(value,width,size,offset)
+ local chars,used={},0
+ for char in tostring(value or ''):gmatch('[%z\1-\127\194-\244][\128-\191]*')do
+  local weight=char:byte()>=227 and 1 or (char:match('[ilI%., ]')and .3 or .59)
+  local w=weight*size
+  if used+w<=offset then used=used+w
+  elseif used-offset+w<=width then chars[#chars+1]=char;used=used+w
+  else break end
+ end
+ return table.concat(chars)
+end
+local function castMarqueeText(value,width,size,elapsed)
+ local total=castTextWidth(value,size)
+ if total<=width then return tostring(value or '') end
+ local distance=total-width
+ local duration=math.max(0.9,distance*0.028)
+ local cycle=0.35+duration+0.6
+ local t=elapsed%cycle
+ if t<0.35 then return castEllipsis(value,width,size) end
+ if t<0.35+duration then return castMarqueeWindow(value,width,size,distance*(t-0.35)/duration) end
+ return castMarqueeWindow(value,width,size,distance)
 end
 local function hideCastPhotos()
  for id in pairs(castPhotos)do mp.commandv('overlay-remove',id)end;castPhotos={}
@@ -478,10 +512,12 @@ draw=function()
   local count=math.min(18,math.max(1,math.floor((W-160)/88)));local used={}
   local rowWidth=math.min(count,#castPeople)*88
   local start=(W-rowWidth)/2
+  local anyCastHover=false
   for slot,person in ipairs(castPeople)do
    local cx=start+44+(slot-1-castScroll)*88;local py=top+22;local id=29+slot
    local castFocused=navigation.active and not menuKind and not episodePanel.open and navigation.row=='cast' and navigation.castIndex==slot
    local castHover=castFocused or (not navigation.active and pointer_inside() and mouseX>=cx-39 and mouseX<=cx+39 and mouseY>=py and mouseY<=py+104)
+   if castHover then anyCastHover=true end
    local photoScale=castHover and 1.08 or 1
    if slot<=18 and cx>=start+32 and cx<=start+rowWidth-32 then
    if person.file then
@@ -491,11 +527,17 @@ draw=function()
     used[id]=true
    else circle(cx,py+32,32,'3C2D1C');text(cx,py+32,tostring(person.name or '?'):sub(1,1),22)end
    local name=tostring(person.name or '')
-   text(cx,py+78,castEllipsis(name,80,10.5),castHover and 11.5 or 10.5,5,castHover and accent or 'D8E5F0')
-   text(cx,py+92,castEllipsis(person.character,80,9.5),9.5,5,'A59A8C')
+   local character=tostring(person.character or '')
+   if castHover and castMarqueeSlot~=slot then castMarqueeSlot=slot;castMarqueeSince=mp.get_time() end
+   local hoverElapsed=castMarqueeSlot==slot and castHover and (mp.get_time()-castMarqueeSince) or nil
+   local nameText=hoverElapsed and castMarqueeText(name,80,10.5,hoverElapsed) or castEllipsis(name,80,10.5)
+   local characterText=hoverElapsed and castMarqueeText(character,80,9.5,hoverElapsed) or castEllipsis(character,80,9.5)
+   text(cx,py+78,nameText,castHover and 11.5 or 10.5,5,castHover and accent or 'D8E5F0')
+   text(cx,py+92,characterText,9.5,5,'A59A8C')
    zone(cx-39,py,78,104,function()activateCastPerson(slot)end,name,castFocused)
    end
   end
+  if not anyCastHover then castMarqueeSlot=0 end
   for id in pairs(castPhotos)do if not used[id]then mp.commandv('overlay-remove',id);castPhotos[id]=nil end end
   if #castPeople>count then
    icon(start+rowWidth+30,top+56,'cast-next',function()moveCast(math.min(math.max(0,#castPeople-count),castOffset+math.max(1,count-1)));draw()end,'Próximos atores')
