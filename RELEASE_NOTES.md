@@ -1,4 +1,4 @@
-# Fua Player 2.3.2
+# Fua Player 2.3.3
 
 Versão portátil para Windows x64.
 
