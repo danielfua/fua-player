@@ -1,4 +1,4 @@
-// Atmos espacial (Omniphony): opção desligada por padrão, bridge fora do
+// Sound X (Omniphony): opção desligada por padrão, bridge fora do
 // pacote e download só com SHA-256 conferido.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
@@ -29,8 +29,11 @@ assert.ok(native.indexOf('ApplySpatialAtmos();') < native.indexOf('init(mpv)'),
   'opções Atmos antes do mpv_initialize');
 assert.ok(!/audio-channels/.test(native), 'caminho normal não força canais');
 
-for (const ui of ['app/fua-native/FuaSettings.cs', 'app/fua-native/FuaLite.cs'])
-  assert.match(read(ui), /Atmos espacial no fone \(experimental\)/, ui);
+for (const ui of ['app/fua-native/FuaSettings.cs', 'app/fua-native/FuaLite.cs']) {
+  assert.match(read(ui), /Sound X \(experimental\)/, ui);
+  assert.match(read(ui), /SoundXLogoImage\(atmosCheck\.Checked\)/, ui + ' logo troca com o checkbox');
+  assert.match(read(ui), /Baixar componente Sound X/, ui);
+}
 
 const deps = read('scripts/get-dependencies.ps1');
 assert.match(deps, /Filter '\*\.dll'/, 'runtime inteiro do SDK');
@@ -39,11 +42,28 @@ for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps
   assert.match(read(build), /fua-native\/runtime'\) -Filter '\*\.dll'/, build);
 
 const shortcuts = read('app/fua-native/FuaShortcuts.cs');
-assert.match(shortcuts, /"atmos-overlay","Mostrar \/ ocultar objetos Atmos",Keys\.O/, 'atalho O do overlay');
+assert.match(shortcuts, /"atmos-overlay","Sound X: mostrar \/ ocultar objetos",Keys\.O/, 'atalho O do overlay');
 assert.match(shortcuts, /Send\("script-binding","omniphony_overlay\/toggle"\)/, 'binding do overlay');
 assert.match(shortcuts, /if\(spatialAtmosActive\)Send\("script-binding"/, 'sem Atmos, só aviso');
-assert.match(shortcuts, /"atmos-toggle","Ligar \/ desligar Atmos espacial",Keys\.Shift\|Keys\.O/, 'atalho Shift+O do Atmos');
+assert.match(shortcuts, /"atmos-toggle","Ligar \/ desligar Sound X",Keys\.Shift\|Keys\.O/, 'atalho Shift+O do Sound X');
 assert.match(shortcuts, /case "atmos-toggle":ToggleSpatialAtmos\(\);break;/, 'Shift+O alterna o Atmos');
 assert.ok(!/new\[\]\{"osd","no"\}/.test(native), 'OSD não pode suprimir o overlay');
 
-console.log('PASS: Atmos espacial opt-in, bridge externa verificada, runtime empacotado, atalhos do overlay e do Atmos');
+assert.match(atmos, /Sound X ligado/, 'aviso ao ligar');
+assert.match(atmos, /Sound X desligado/, 'aviso ao desligar');
+assert.match(atmos, /ShowSoundXBadge\(target, target\)/, 'logo acompanha o Shift+O');
+assert.match(atmos, /"overlay-add", "64"/, 'selo sobre o vídeo');
+assert.match(atmos, /RefreshSoundXBadge/, 'selo acompanha o estado');
+assert.match(native, /RefreshSoundXBadge\(\);/, 'selo reposiciona no resize/tick');
+const logo = read('app/fua-native/FuaSoundXLogo.cs');
+assert.match(logo, /SoundXLogoOnPng/, 'logo colorida embutida');
+assert.match(logo, /SoundXLogoOffPng/, 'logo branca embutida');
+for (const svg of ['sound-x-branca.svg', 'sound-x-colorida.svg'])
+  assert.ok(fs.existsSync(path.join(root, 'app/fua-native/sound-x', svg)), svg);
+assert.match(read('app/fua-native/build.ps1'), /FuaSoundXLogo\.cs/, 'logo compila no completo');
+assert.match(read('scripts/build-lite.ps1'), /FuaSoundXLogo\.cs/, 'logo compila no Lite');
+for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps1'])
+  assert.match(read(build), /sound-x-colorida\.svg/, build + ' empacota a logo');
+assert.match(read('README.md'), /Sound X \(experimental/, 'README renomeado');
+
+console.log('PASS: Sound X opt-in, logo branca/colorida, bridge externa verificada, runtime empacotado, atalhos do overlay e do Sound X');
