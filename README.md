@@ -8,7 +8,7 @@ Player de mídia para Windows x64, com biblioteca de filmes e séries, reproduç
 
 * Capas, logos, sinopses, elenco, temporadas, episódios e informações técnicas dos arquivos.
 * Retomada por episódio e leitura/gravação dos arquivos de progresso compatíveis com Nova Video Player.
-* Atmos espacial no fone (experimental, desligado por padrão): em **Configurações → Áudio**, renderiza os objetos de altura de faixas Dolby Atmos/DTS:X para fone comum, via motor Omniphony. Na primeira ativação o player baixa o componente oficial da bridge (não vem no pacote) conferindo o SHA-256. Nesse modo, desligue o DTS/som espacial do fone e do Windows.
+* Atmos espacial no fone (experimental, desligado por padrão): em **Configurações → Áudio**, renderiza os objetos de altura de faixas Dolby Atmos/DTS:X para fone comum, via motor Omniphony. Na primeira ativação o player baixa o componente oficial da bridge (não vem no pacote) conferindo o SHA-256. Nesse modo, desligue o DTS/som espacial do fone e do Windows. A tecla **O** mostra/oculta os pontos dos objetos Atmos sobre o vídeo (editável em Teclas de atalho).
 * Preferência por áudio PT-BR; legenda forçada em português quando o áudio é português e legenda completa em português para áudio original, se as faixas forem identificadas no arquivo.
 * Áudio e legendas com listas roláveis; legendas ASS/SSA, SRT e PGS suportadas pelo motor.
 * Atalhos editáveis, ajustes de imagem, informações de reprodução em páginas e retorno à biblioteca ao terminar.

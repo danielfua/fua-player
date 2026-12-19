@@ -33,4 +33,10 @@ assert.match(deps, /orender\.dll/);
 for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps1'])
   assert.match(read(build), /fua-native\/runtime'\) -Filter '\*\.dll'/, build);
 
-console.log('PASS: Atmos espacial opt-in, bridge externa verificada, runtime empacotado');
+const shortcuts = read('app/fua-native/FuaShortcuts.cs');
+assert.match(shortcuts, /"atmos-overlay","Mostrar \/ ocultar objetos Atmos",Keys\.O/, 'atalho O do overlay');
+assert.match(shortcuts, /Send\("script-binding","omniphony_overlay\/toggle"\)/, 'binding do overlay');
+assert.match(shortcuts, /if\(SpatialAtmosEnabled\(\)\)Send\("script-binding"/, 'sem Atmos, só aviso');
+assert.ok(!/new\[\]\{"osd","no"\}/.test(native), 'OSD não pode suprimir o overlay');
+
+console.log('PASS: Atmos espacial opt-in, bridge externa verificada, runtime empacotado, atalho do overlay');
