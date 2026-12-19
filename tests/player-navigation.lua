@@ -106,12 +106,15 @@ local ok,err=pcall(function()
  local unexpected=false;for _,c in ipairs(commands)do if c[3]=='episode:episode3'then unexpected=true end end;assert(not unexpected,'PgUp/PgDn browse without automatic playback')
  key('Escape');assert(commands[#commands][3]=='library','Escape returns directly to library')
  event('start-file');viewportWidth=960;viewportHeight=720
- key('Down');key('Down');for i=1,3 do key('Right')end
+ key('Down');key('Down');for i=1,2 do key('Right')end
+ assert(state().focus=='SX','SX icon sits before A4K in the bottom bar')
+ key('Enter');assert(commands[#commands][3]=='sound-x','OK on SX toggles Sound X')
+ for i=1,2 do key('Right')end
  key('Enter');assert(state().menu=='speed','Speed opens its selection menu')
  local scaled=false;for _,overlay in ipairs(osdOverlays)do if overlay.res_x==1280 and overlay.res_y==960 then scaled=true end end;assert(scaled,'4:3 keeps a wider logical canvas to scale controls proportionally')
  key('Down');assert(properties.speed==nil,'Browsing speeds waits for OK')
  key('Enter');assert(properties.speed==.5,'OK confirms speed')
- messages['fua-native-wheel'](tostring((1280-312-(properties['user-data/fua-episodes-available']and 46 or 0))/1280),tostring((960-35)/960),'120')
+ messages['fua-native-wheel'](tostring((1280-358-(properties['user-data/fua-episodes-available']and 46 or 0))/1280),tostring((960-35)/960),'120')
  assert(properties.speed==.75,'Mouse wheel changes speed at scaled icon coordinates')
  key('Right');key('Right');key('Enter');assert(state().menu=='','HDR XP cycles without opening a floating menu')
  assert(commands[#commands][3]=='hdr-xp','OK invokes the HDR XP cycle')
