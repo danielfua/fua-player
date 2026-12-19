@@ -16,7 +16,12 @@ assert.match(atmos, /harletty-bridge-v0\.10\.0-windows-x86_64\.zip/);
 assert.match(atmos, /output_mode: binaural/);
 for (const option of ['ad-orender-library', 'ad-orender-bridge-path', 'ad-orender-config', 'audio-channels'])
   assert.ok(atmos.includes(option), 'opção ausente: ' + option);
-assert.match(atmos, /if \(!SpatialAtmosEnabled\(\)\) return;/, 'desligado não toca em nada');
+assert.match(atmos, /string\.Join\(";", paths\)/, 'bridge-path é lista de arquivos, não a pasta');
+assert.ok(!/ad-orender-bridge-path", AtmosDir/.test(atmos), 'pasta na bridge-path quebra o orender_create');
+assert.match(atmos, /void ToggleSpatialAtmos\(\)/, 'alternar ao vivo');
+assert.match(atmos, /Send\("set", "ad", target \? "orender" : ""\)/, 'decoder alterna em runtime');
+assert.match(atmos, /Send\("set", "audio-channels", target \? "stereo" : "auto-safe"\)/, 'canais acompanham');
+assert.match(atmos, /SaveSpatialAtmos\(target\)/, 'atalho e Configurações em sincronia');
 assert.match(atmos, /!AtmosBridgeInstalled\(\)/, 'sem bridge, som normal');
 
 const native = read('app/fua-native/FuaNative.cs');
@@ -36,7 +41,9 @@ for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps
 const shortcuts = read('app/fua-native/FuaShortcuts.cs');
 assert.match(shortcuts, /"atmos-overlay","Mostrar \/ ocultar objetos Atmos",Keys\.O/, 'atalho O do overlay');
 assert.match(shortcuts, /Send\("script-binding","omniphony_overlay\/toggle"\)/, 'binding do overlay');
-assert.match(shortcuts, /if\(SpatialAtmosEnabled\(\)\)Send\("script-binding"/, 'sem Atmos, só aviso');
+assert.match(shortcuts, /if\(spatialAtmosActive\)Send\("script-binding"/, 'sem Atmos, só aviso');
+assert.match(shortcuts, /"atmos-toggle","Ligar \/ desligar Atmos espacial",Keys\.Shift\|Keys\.O/, 'atalho Shift+O do Atmos');
+assert.match(shortcuts, /case "atmos-toggle":ToggleSpatialAtmos\(\);break;/, 'Shift+O alterna o Atmos');
 assert.ok(!/new\[\]\{"osd","no"\}/.test(native), 'OSD não pode suprimir o overlay');
 
-console.log('PASS: Atmos espacial opt-in, bridge externa verificada, runtime empacotado, atalho do overlay');
+console.log('PASS: Atmos espacial opt-in, bridge externa verificada, runtime empacotado, atalhos do overlay e do Atmos');

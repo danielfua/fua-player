@@ -72,7 +72,7 @@ partial class FuaNative {
    string[] labels={"Fonte","Tamanho","Posição vertical","Atraso (segundos)","Cor"};Control[] fields={font,size,position,delay,colorButton};for(int i=0;i<fields.Length;i++){table.Controls.Add(new Label{Text=labels[i],AutoSize=true,Margin=new Padding(5,10,5,10)},0,i);table.Controls.Add(fields[i],1,i);}
    var audio=new TabPage("Áudio"){BackColor=form.BackColor,ForeColor=Color.White};tabs.TabPages.Add(audio);
    var atmosCheck=new CheckBox{Text="Atmos espacial no fone (experimental)",AutoSize=true,Checked=SpatialAtmosEnabled(),Location=new Point(24,24),ForeColor=Color.White};audio.Controls.Add(atmosCheck);
-   var atmosHelp=new Label{Text="Som com altura (objetos Atmos) para fone. Desligue o DTS do fone e o som espacial do Windows nesse modo. Vale ao reabrir o Player.",AutoSize=true,MaximumSize=new Size(560,0),Location=new Point(24,58)};audio.Controls.Add(atmosHelp);
+   var atmosHelp=new Label{Text="Som com altura (objetos Atmos) para fone. Desligue o DTS do fone e o som espacial do Windows nesse modo. Shift+O alterna durante o filme para comparar.",AutoSize=true,MaximumSize=new Size(560,0),Location=new Point(24,58)};audio.Controls.Add(atmosHelp);
    var atmosStatus=new Label{Text=AtmosStatusText(),AutoSize=true,MaximumSize=new Size(560,0),Location=new Point(24,110)};audio.Controls.Add(atmosStatus);
    var atmosDownload=new Button{Text="Baixar componente Atmos",AutoSize=true,Location=new Point(24,150),BackColor=Color.FromArgb(32,48,64),ForeColor=Color.White};
    atmosDownload.Click+=async(s,e)=>{atmosStatus.Text="Baixando o componente oficial...";try{atmosStatus.Text=await DownloadAtmosBridge();}catch(Exception error){atmosStatus.Text="Não deu para baixar: "+error.Message;}};

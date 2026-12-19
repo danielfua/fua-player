@@ -37,6 +37,16 @@ partial class FuaNative {
   File.WriteAllText(DataFile("audio-settings.json"),
    json.Serialize(new Dictionary<string, object> { { "spatialAtmos", enabled } }));
  }
+ bool spatialAtmosActive;
+ string AtmosBridgePath() {
+  // ad-orender-bridge-path é lista de ARQUIVOS separados por ';' no
+  // Windows; passar a pasta faz o orender_create falhar e o mpv decodifica
+  // nativamente, sem objetos e sem overlay (visto no native.log).
+  var paths = new List<string>();
+  foreach (string name in AtmosBridgeFiles)
+   paths.Add(Path.Combine(AtmosDir, name));
+  return string.Join(";", paths);
+ }
  bool AtmosBridgeInstalled() {
   foreach (string name in AtmosBridgeFiles)
    if (!File.Exists(Path.Combine(AtmosDir, name))) return false;
@@ -44,35 +54,73 @@ partial class FuaNative {
  }
  string AtmosStatusText() {
   if (AtmosBridgeInstalled())
-   return "Componente Atmos instalado. Vale ao reabrir o Player.";
+   return "Componente Atmos instalado. Shift+O alterna durante o filme.";
   return "Falta o componente Atmos (bridge Dolby). Sem ele, o som fica como hoje.";
  }
  // Chamado antes do mpv_initialize. Só liga o caminho espacial quando a
  // opção está ativa E a bridge existe; caso contrário não toca em nada,
  // para não forçar estéreo numa faixa 5.1/7.1 sem o efeito.
  void ApplySpatialAtmos() {
-  if (!SpatialAtmosEnabled()) return;
   string runtime = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime");
   string orender = Path.Combine(runtime, "orender.dll");
-  if (!File.Exists(orender) || !AtmosBridgeInstalled()) {
-   File.AppendAllText(DataFile("native.log"),
-    "Atmos espacial ligado, mas sem orender/bridge; som normal." + Environment.NewLine);
+  if (!File.Exists(orender)) {
+   if (SpatialAtmosEnabled())
+    File.AppendAllText(DataFile("native.log"),
+     "Atmos espacial ligado, mas sem orender.dll; som normal." + Environment.NewLine);
    return;
   }
   string config = Path.Combine(AtmosDir, "config.yaml");
   File.WriteAllText(config,
    "render:\r\n  binaural:\r\n    output_mode: binaural\r\n");
-  var options = new[] {
-   new[] { "ad", "orender" },
+  // Biblioteca/bridge/config sempre apontados, mesmo com o Atmos desligado:
+  // o cliente do overlay só nasce no mpv_initialize se o liborender carregar,
+  // e o atalho de comparação precisa ligar o decoder sem reabrir o Player.
+  var options = new List<string[]> {
    new[] { "ad-orender-library", orender },
-   new[] { "ad-orender-bridge-path", AtmosDir },
-   new[] { "ad-orender-config", config },
-   new[] { "audio-channels", "stereo" }
+   new[] { "ad-orender-bridge-path", AtmosBridgePath() },
+   new[] { "ad-orender-config", config }
   };
+  if (SpatialAtmosEnabled() && AtmosBridgeInstalled()) {
+   options.Add(new[] { "ad", "orender" });
+   options.Add(new[] { "audio-channels", "stereo" });
+   spatialAtmosActive = true;
+  } else if (SpatialAtmosEnabled()) {
+   File.AppendAllText(DataFile("native.log"),
+    "Atmos espacial ligado, mas sem bridge; som normal." + Environment.NewLine);
+  }
   foreach (string[] kv in options)
    if (Set(kv[0], kv[1]) < 0)
     File.AppendAllText(DataFile("native.log"),
      "Opcao Atmos recusada: " + kv[0] + Environment.NewLine);
+ }
+ // Atalho de comparação: alterna o decoder ao vivo, sem fechar o Player.
+ void ToggleSpatialAtmos() {
+  bool target = !spatialAtmosActive;
+  string runtime = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime");
+  if (target && (!File.Exists(Path.Combine(runtime, "orender.dll")) ||
+      !AtmosBridgeInstalled())) {
+   Send("show-text", "Falta o componente Atmos (Configurações → Áudio)", "3000");
+   return;
+  }
+  spatialAtmosActive = target;
+  SaveSpatialAtmos(target);
+  Send("set", "ad", target ? "orender" : "");
+  Send("set", "audio-channels", target ? "stereo" : "auto-safe");
+  // Recarrega a faixa de áudio para o decoder novo assumir, mantendo
+  // posição e pausa; legenda e velocidade não são tocadas.
+  string aid = Get("aid");
+  if (!string.IsNullOrEmpty(aid) && aid != "no") {
+   double position = Number("time-pos");
+   bool paused = Get("pause") == "yes";
+   Send("set", "aid", "no");
+   Send("set", "aid", aid);
+   Send("seek", position.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    "absolute+exact");
+   Send("set", "pause", paused ? "yes" : "no");
+  }
+  Send("show-text", target
+   ? "Atmos espacial ligado (desligue o DTS do fone)"
+   : "Atmos espacial desligado (religue o DTS do fone para comparar)", "3000");
  }
  async Task<string> DownloadAtmosBridge() {
   string zip = Path.Combine(AtmosDir, "harletty-bridge.zip");
