@@ -13,7 +13,6 @@ local episodePanel=isLite and {open=false,available=noop,active=noop,draw=noop,w
 local trackFlags=dofile(utils.join_path(scriptDir,'track-flags.lua'))
 local navigation
 local menuZones,menuIndex,menuParent,menuDraft={},1,nil,{}
-local function soundXActive()local value=mp.get_property_native('user-data/fua-sound-x');return value==true or value=='true' end
 local function hdrXpActive()local value=mp.get_property_native('user-data/fua-hdr-xp');return value==true or value=='true' end
 local logoKey=nil
 local rtxLogoKey=nil
@@ -339,7 +338,7 @@ draw=function()
   if menuKind or episodePanel.open then focused=false end
   local hitWidth=name=='HDR XP' and 76 or name=='A4K' and 96 or 42
   local level=zone(x-hitWidth/2,y-22,hitWidth,44,fn,hint or hints[name] or 'Velocidade de reprodução',focused)
-  local active=(name=='episodes' and episodePanel.open) or (name=='A4K' and shaderIndex>1) or (name=='RTX' and hdrLabel:find('confirmado')) or (name=='HDR XP' and hdrXpActive()) or (name=='SX' and soundXActive()) or (name=='♫' and menuKind=='audio') or (name=='▤' and menuKind=='sub') or (name=='≡' and menuKind=='main')
+  local active=(name=='episodes' and episodePanel.open) or (name=='A4K' and shaderIndex>1) or (name=='RTX' and hdrLabel:find('confirmado')) or (name=='HDR XP' and hdrXpActive()) or (name=='SX' and (mp.get_property_native('user-data/fua-sound-x')==true or mp.get_property_native('user-data/fua-sound-x')=='true')) or (name=='♫' and menuKind=='audio') or (name=='▤' and menuKind=='sub') or (name=='≡' and menuKind=='main')
   local tint=(name=='×' and y<100 and level>0.08) and '6E62FF' or ((active or level>0.08) and accent or 'FFFFFF')
   local baseScale=({['▣']=0.82,['ⓘ']=0.88,['⛶']=0.88})[name] or 1
   local scale=baseScale*(1+0.10*level)
@@ -504,16 +503,14 @@ draw=function()
  -- SX entra antes do A4K empurrando o grupo de selos 46 para a esquerda,
  -- sem apertar os vizinhos; em janela estreita (W pequeno) ele some e o
  -- grupo volta às posições originais. O selo HDR acompanha via propriedade.
- local sxShift=W>=1080 and 46 or 0
- mp.set_property_number('user-data/fua-sx-shift',sxShift)
- local rightShift=(episodePanel.available() and 46 or 0)+sxShift
- if sxShift>0 then icon(W-(378+rightShift-46),cy,'SX',function()host('sound-x')end)end
- icon(W-(378+rightShift),cy,'A4K',function()menuKind=menuKind=='shaders' and nil or 'shaders';draw()end,'Anime4K · '..shaderProfiles[shaderIndex].id)
- icon(W-(312+rightShift),cy,string.format('%.1f×',speed),function()menuKind=menuKind=='speed' and nil or 'speed';draw()end,'Velocidade de reprodução')
- icon(W-(264+rightShift),cy,'RTX',function()host('rtx')end)
- icon(W-(198+rightShift),cy,'HDR XP',function()host('hdr-xp')end,'HDR XP · alternar modos (Shift+H)')
- icon(W-(132+rightShift),cy,'▣',function()host('screenshot')end)
- icon(W-(86+rightShift),cy,'ⓘ',function()mp.commandv('script-message','fua-stats-cycle')end)
+ mp.set_property_number('user-data/fua-sx-shift',W>=1080 and 46 or 0)
+ if W>=1080 then icon(W-(378+(episodePanel.available() and 46 or 0)),cy,'SX',function()host('sound-x')end)end
+ icon(W-(378+(episodePanel.available() and 46 or 0)+mp.get_property_number('user-data/fua-sx-shift',0)),cy,'A4K',function()menuKind=menuKind=='shaders' and nil or 'shaders';draw()end,'Anime4K · '..shaderProfiles[shaderIndex].id)
+ icon(W-(312+(episodePanel.available() and 46 or 0)+mp.get_property_number('user-data/fua-sx-shift',0)),cy,string.format('%.1f×',speed),function()menuKind=menuKind=='speed' and nil or 'speed';draw()end,'Velocidade de reprodução')
+ icon(W-(264+(episodePanel.available() and 46 or 0)+mp.get_property_number('user-data/fua-sx-shift',0)),cy,'RTX',function()host('rtx')end)
+ icon(W-(198+(episodePanel.available() and 46 or 0)+mp.get_property_number('user-data/fua-sx-shift',0)),cy,'HDR XP',function()host('hdr-xp')end,'HDR XP · alternar modos (Shift+H)')
+ icon(W-(132+(episodePanel.available() and 46 or 0)+mp.get_property_number('user-data/fua-sx-shift',0)),cy,'▣',function()host('screenshot')end)
+ icon(W-(86+(episodePanel.available() and 46 or 0)+mp.get_property_number('user-data/fua-sx-shift',0)),cy,'ⓘ',function()mp.commandv('script-message','fua-stats-cycle')end)
  if episodePanel.available() then icon(W-86,cy,'episodes',function()menuKind=nil;episodePanel.toggle();draw()end,'Episódios disponíveis')end
  icon(W-40,cy,'⛶',function()host('fullscreen')end)
 
@@ -680,8 +677,8 @@ mp.register_script_message('fua-native-wheel',function(nx,ny,delta)
  local x,y=(tonumber(nx)or 0)*width,(tonumber(ny)or 0)*uiHeight()
  local cy=uiHeight()-35-castLift;local area=nil
  if x>=190 and x<=278 and math.abs(y-cy)<=24 then area='volume'
- elseif (math.abs(x-(width-378-(episodePanel.available() and 46 or 0)))<=30 and math.abs(y-cy)<=24)or(menuKind=='shaders' and x>=width-338 and x<=width-28 and y>=uiHeight()-410 and y<=uiHeight()-90)then area='shader'
- elseif (math.abs(x-(width-312-(episodePanel.available() and 46 or 0)))<=21 and math.abs(y-cy)<=24)or(menuKind=='speed' and x>=width-258 and x<=width-28 and y>=uiHeight()-446 and y<=uiHeight()-90)then area='speed'
+ elseif (math.abs(x-(width-378-(episodePanel.available() and 46 or 0)-mp.get_property_number('user-data/fua-sx-shift',0)))<=30 and math.abs(y-cy)<=24)or(menuKind=='shaders' and x>=width-338 and x<=width-28 and y>=uiHeight()-410 and y<=uiHeight()-90)then area='shader'
+ elseif (math.abs(x-(width-312-(episodePanel.available() and 46 or 0)-mp.get_property_number('user-data/fua-sx-shift',0)))<=21 and math.abs(y-cy)<=24)or(menuKind=='speed' and x>=width-258 and x<=width-28 and y>=uiHeight()-446 and y<=uiHeight()-90)then area='speed'
  elseif not menuKind and math.abs(x-width/2)<=65 and y>=cy-24 then area='cast' end
  if not area then wheelRemainder=0;wheelArea=nil;return end
  if wheelArea~=area then wheelRemainder=0;wheelArea=area end
