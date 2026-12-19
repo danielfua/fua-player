@@ -32,14 +32,14 @@ partial class FuaNative {
  }
  bool SpatialAtmosEnabled() {
   try {
-   var values = json.Deserialize<Dictionary<string, object>>(
-    File.ReadAllText(DataFile("audio-settings.json")));
+   var values = AudioSettings();
    return values.ContainsKey("spatialAtmos") && Convert.ToBoolean(values["spatialAtmos"]);
   } catch { return false; }
  }
  void SaveSpatialAtmos(bool enabled) {
-  File.WriteAllText(DataFile("audio-settings.json"),
-   json.Serialize(new Dictionary<string, object> { { "spatialAtmos", enabled } }));
+  var values = AudioSettings();
+  values["spatialAtmos"] = enabled;
+  SaveAudioSettings(values);
  }
  bool spatialAtmosActive;
  void PublishSoundXState(){if(mpv!=IntPtr.Zero)Send("set","user-data/fua-sound-x",spatialAtmosActive?"true":"false");}

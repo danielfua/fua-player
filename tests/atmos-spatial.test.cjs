@@ -59,17 +59,36 @@ assert.match(native, /action=="sound-x"\)ToggleSpatialAtmos/, 'clique no SX alte
 const ui = read('app/fua-native/fua-ui.lua');
 assert.match(ui, /'SX',function\(\)host\('sound-x'\)end/, 'SX clicável na barra');
 assert.match(ui, /E5C822/, 'X ciano/azul da logo quando ligado');
-assert.match(ui, /sxShift=W>=1080 and 46 or 0/, 'SX some em janela estreita sem apertar a barra');
-assert.match(read('app/fua-native/hdr-badge.lua'), /fua-sx-shift/, 'selo HDR acompanha o deslocamento');
+assert.match(ui, /sxShown=W>=1180/, 'SX some em janela estreita sem apertar a barra');
+assert.match(ui, /W-\(394\+ep\),cy,'SX'/, 'SX à esquerda do A4K, sem sobrepor a velocidade');
+assert.match(ui, /W-\(342\+ep\),cy,'A4K'/, 'A4K no novo espaçamento');
+assert.match(ui, /sxLogos\[active and 'on' or 'off'\]/, 'ícone SX é a logo abreviada em bitmap');
+assert.match(read('app/fua-native/hdr-badge.lua'), /fua-hdr-badge-offset/, 'selo HDR termina antes do SX/A4K');
 const logo = read('app/fua-native/FuaSoundXLogo.cs');
 assert.match(logo, /SoundXLogoOnPng/, 'logo colorida embutida');
 assert.match(logo, /SoundXLogoOffPng/, 'logo branca embutida');
-for (const svg of ['sound-x-branca.svg', 'sound-x-colorida.svg'])
+for (const svg of ['sound-x-branca.svg', 'sound-x-colorida.svg', 'sx-branca.svg', 'sx-colorida.svg', 'sx-branca.png', 'sx-colorida.png', 'sx-on.bgra', 'sx-off.bgra'])
   assert.ok(fs.existsSync(path.join(root, 'app/fua-native/sound-x', svg)), svg);
 assert.match(read('app/fua-native/build.ps1'), /FuaSoundXLogo\.cs/, 'logo compila no completo');
 assert.match(read('scripts/build-lite.ps1'), /FuaSoundXLogo\.cs/, 'logo compila no Lite');
 for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps1'])
   assert.match(read(build), /sound-x-colorida\.svg/, build + ' empacota a logo');
 assert.match(read('README.md'), /Sound X \(experimental/, 'README renomeado');
+const eq = read('app/fua-native/FuaEqualizer.cs');
+assert.match(eq, /31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000/, '10 bandas clássicas');
+assert.match(eq, /Minimum = -12, Maximum = 12/, 'faixa ±12 dB');
+for (const preset of ['Flat', 'Voz / diálogo', 'Cinema', 'Graves', 'Agudos'])
+  assert.ok(eq.includes(preset), 'preset ' + preset);
+assert.match(eq, /equalizer=f=/, 'filtro equalizer do mpv');
+assert.match(eq, /width_type=o:w=1:g=/, 'banda de uma oitava');
+assert.match(eq, /Send\("set", "af", EqualizerFilter\(gains\)\)/, 'aplica ao vivo');
+assert.match(eq, /values\["equalizer"\] = gains/, 'persiste junto do Sound X');
+assert.match(atmos, /values\["spatialAtmos"\] = enabled/, 'salvar Sound X preserva o EQ');
+for (const ui of ['app/fua-native/FuaSettings.cs', 'app/fua-native/FuaLite.cs'])
+  assert.match(read(ui), /BuildEqualizerPanel/, ui + ' tem equalizador');
+assert.match(native, /LoadEqualizer\(\);/, 'EQ aplicado na abertura');
+assert.match(read('app/fua-native/build.ps1'), /FuaEqualizer\.cs/, 'EQ compila no completo');
+assert.match(read('scripts/build-lite.ps1'), /FuaEqualizer\.cs/, 'EQ compila no Lite');
+assert.match(read('README.md'), /[Ee]qualizador/, 'README do equalizador');
 
-console.log('PASS: Sound X opt-in, logo branca/colorida, bridge externa verificada, runtime empacotado, SX na barra e atalhos O/Shift+O invertidos');
+console.log('PASS: Sound X opt-in, logo branca/colorida, bridge externa verificada, runtime empacotado, SX na barra, atalhos O/Shift+O e equalizador de 10 bandas');
