@@ -232,7 +232,7 @@ partial class FuaNative {
  var atmosCheck=new CheckBox{Text="Sound X (experimental)",AutoSize=true,Checked=SpatialAtmosEnabled(),ForeColor=Color.White,Padding=new Padding(0,(int)(8*scale),0,(int)(8*scale))};
  atmosCheck.CheckedChanged+=(s,e)=>soundXLogo.Image=SoundXLogoImage(atmosCheck.Checked);
  audioLayout.Controls.Add(atmosCheck,0,audioLayout.RowCount++);
- var atmosHelp=new Label{Text="O Sound X renderiza som com altura (objetos Atmos/DTS:X) para fone comum. Desligue o DTS/QuantumSPHERE do fone e o som espacial do Windows nesse modo. Shift+O alterna durante o filme para comparar. Sem o componente abaixo, o som fica como hoje.",AutoSize=true,MaximumSize=new Size((int)(460*scale),0),ForeColor=muted};
+ var atmosHelp=new Label{Text="O Sound X renderiza som com altura (objetos Atmos/DTS:X) para fone comum. Desligue o DTS/QuantumSPHERE do fone e o som espacial do Windows nesse modo. O alterna durante o filme para comparar. Sem o componente abaixo, o som fica como hoje.",AutoSize=true,MaximumSize=new Size((int)(460*scale),0),ForeColor=muted};
  audioLayout.Controls.Add(atmosHelp,0,audioLayout.RowCount++);
  var atmosStatus=new Label{Text=AtmosStatusText(),AutoSize=true,MaximumSize=new Size((int)(460*scale),0),ForeColor=muted,Padding=new Padding(0,(int)(14*scale),0,(int)(10*scale))};
  audioLayout.Controls.Add(atmosStatus,0,audioLayout.RowCount++);

@@ -42,19 +42,25 @@ for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps
   assert.match(read(build), /fua-native\/runtime'\) -Filter '\*\.dll'/, build);
 
 const shortcuts = read('app/fua-native/FuaShortcuts.cs');
-assert.match(shortcuts, /"atmos-overlay","Sound X: mostrar \/ ocultar objetos",Keys\.O/, 'atalho O do overlay');
+assert.match(shortcuts, /"atmos-overlay","Sound X: mostrar \/ ocultar objetos",Keys\.Shift\|Keys\.O/, 'atalho Shift+O do overlay');
 assert.match(shortcuts, /Send\("script-binding","omniphony_overlay\/toggle"\)/, 'binding do overlay');
 assert.match(shortcuts, /if\(spatialAtmosActive\)Send\("script-binding"/, 'sem Atmos, só aviso');
-assert.match(shortcuts, /"atmos-toggle","Ligar \/ desligar Sound X",Keys\.Shift\|Keys\.O/, 'atalho Shift+O do Sound X');
-assert.match(shortcuts, /case "atmos-toggle":ToggleSpatialAtmos\(\);break;/, 'Shift+O alterna o Atmos');
+assert.match(shortcuts, /"atmos-toggle","Ligar \/ desligar Sound X",Keys\.O/, 'atalho O do Sound X');
+assert.match(shortcuts, /case "atmos-toggle":ToggleSpatialAtmos\(\);break;/, 'O alterna o Sound X');
+assert.match(shortcuts, /Migração 2026-12-19/, 'migração do par padrão antigo O/Shift+O');
 assert.ok(!/new\[\]\{"osd","no"\}/.test(native), 'OSD não pode suprimir o overlay');
 
 assert.match(atmos, /Sound X ligado/, 'aviso ao ligar');
 assert.match(atmos, /Sound X desligado/, 'aviso ao desligar');
-assert.match(atmos, /ShowSoundXBadge\(target, target\)/, 'logo acompanha o Shift+O');
-assert.match(atmos, /"overlay-add", "64"/, 'selo sobre o vídeo');
-assert.match(atmos, /RefreshSoundXBadge/, 'selo acompanha o estado');
-assert.match(native, /RefreshSoundXBadge\(\);/, 'selo reposiciona no resize/tick');
+assert.ok(!/ShowSoundXBadge|overlay-add", "64"/.test(atmos), 'sem selo redundante no canto');
+assert.match(atmos, /PublishSoundXState\(\);/, 'estado do Sound X publicado para a barra');
+assert.match(native, /PublishSoundXState\(\);/, 'estado inicial antes da interface');
+assert.match(native, /action=="sound-x"\)ToggleSpatialAtmos/, 'clique no SX alterna');
+const ui = read('app/fua-native/fua-ui.lua');
+assert.match(ui, /'SX',function\(\)host\('sound-x'\)end/, 'SX clicável na barra');
+assert.match(ui, /E5C822/, 'X ciano/azul da logo quando ligado');
+assert.match(ui, /sxShift=W>=1080 and 46 or 0/, 'SX some em janela estreita sem apertar a barra');
+assert.match(read('app/fua-native/hdr-badge.lua'), /fua-sx-shift/, 'selo HDR acompanha o deslocamento');
 const logo = read('app/fua-native/FuaSoundXLogo.cs');
 assert.match(logo, /SoundXLogoOnPng/, 'logo colorida embutida');
 assert.match(logo, /SoundXLogoOffPng/, 'logo branca embutida');
@@ -66,4 +72,4 @@ for (const build of ['scripts/build-release.ps1', 'scripts/build-lite-release.ps
   assert.match(read(build), /sound-x-colorida\.svg/, build + ' empacota a logo');
 assert.match(read('README.md'), /Sound X \(experimental/, 'README renomeado');
 
-console.log('PASS: Sound X opt-in, logo branca/colorida, bridge externa verificada, runtime empacotado, atalhos do overlay e do Sound X');
+console.log('PASS: Sound X opt-in, logo branca/colorida, bridge externa verificada, runtime empacotado, SX na barra e atalhos O/Shift+O invertidos');

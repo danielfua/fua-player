@@ -42,6 +42,7 @@ partial class FuaNative {
    json.Serialize(new Dictionary<string, object> { { "spatialAtmos", enabled } }));
  }
  bool spatialAtmosActive;
+ void PublishSoundXState(){if(mpv!=IntPtr.Zero)Send("set","user-data/fua-sound-x",spatialAtmosActive?"true":"false");}
  string AtmosBridgePath() {
   // ad-orender-bridge-path é lista de ARQUIVOS separados por ';' no
   // Windows; passar a pasta faz o orender_create falhar e o mpv decodifica
@@ -58,7 +59,7 @@ partial class FuaNative {
  }
  string AtmosStatusText() {
   if (AtmosBridgeInstalled())
-   return "Componente Sound X instalado. Shift+O alterna durante o filme.";
+   return "Componente Sound X instalado. O alterna durante o filme.";
   return "Falta o componente Sound X (bridge Dolby). Sem ele, o som fica como hoje.";
  }
  // Chamado antes do mpv_initialize. Só liga o caminho espacial quando a
@@ -122,80 +123,10 @@ partial class FuaNative {
     "absolute+exact");
    Send("set", "pause", paused ? "yes" : "no");
   }
-  ShowSoundXBadge(target, target);
+  PublishSoundXState();
   Send("show-text", target
    ? "Sound X ligado (desligue o DTS do fone)"
    : "Sound X desligado (religue o DTS do fone para comparar)", "3000");
- }
-
- // Selo Sound X sobre o vídeo (overlay-add BGRA, id 64; 29/48/60-63 já
- // são usados pela interface Lua). Colorido e discreto no canto superior
- // direito enquanto ligado; branco por 3 s ao desligar, junto do aviso.
- // O BGRA é gerado da logo embutida e guardado na pasta de dados.
- System.Windows.Forms.Timer soundXBadgeTimer;
- bool soundXBadgeShown;
- string soundXBadgeKey = "";
- void RefreshSoundXBadge() {
-  if (spatialAtmosActive) ShowSoundXBadge(true, true);
-  else if (soundXBadgeShown && soundXBadgeKey.StartsWith("on"))
-   HideSoundXBadge();
- }
- void HideSoundXBadge() {
-  if (soundXBadgeShown && mpv != IntPtr.Zero) Send("overlay-remove", "64");
-  soundXBadgeShown = false;
-  soundXBadgeKey = "";
- }
- void ShowSoundXBadge(bool on, bool persistent) {
-  try {
-   if (mpv == IntPtr.Zero || libraryMode) return;
-   int vw = video.Width, vh = video.Height;
-   if (vw < 240 || vh < 140) return;
-   Bitmap logo = SoundXLogoImage(on);
-   int dw = Math.Max(110, Math.Min(200, vw / 7));
-   int dh = Math.Max(1, dw * logo.Height / logo.Width);
-   int x = vw - dw - 24, y = 20;
-   string key = (on ? "on" : "off") + dw + "x" + dh + "@" + x + "," + y;
-   if (key != soundXBadgeKey) {
-    string file = DataFile("sound-x-badge-" + (on ? "on" : "off") +
-     "-" + dw + "x" + dh + ".bgra");
-    if (!File.Exists(file) || new FileInfo(file).Length != dw * dh * 4) {
-     using (var badge = new Bitmap(dw, dh, PixelFormat.Format32bppArgb)) {
-      using (var g = Graphics.FromImage(badge)) {
-       g.InterpolationMode =
-        System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-       g.DrawImage(logo, 0, 0, dw, dh);
-      }
-      var bits = badge.LockBits(new Rectangle(0, 0, dw, dh),
-       ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-      byte[] raw = new byte[dw * dh * 4];
-      for (int row = 0; row < dh; row++)
-       Marshal.Copy(IntPtr.Add(bits.Scan0, row * bits.Stride),
-        raw, row * dw * 4, dw * 4);
-      badge.UnlockBits(bits);
-      // mpv exige BGRA pré-multiplicado (mesmo cuidado do TitleArtwork).
-      for (int i = 0; i < raw.Length; i += 4) {
-       int alpha = raw[i + 3];
-       for (int c = 0; c < 3; c++)
-        raw[i + c] = (byte)((raw[i + c] * alpha + 127) / 255);
-      }
-      File.WriteAllBytes(file, raw);
-     }
-    }
-    Send("overlay-add", "64", x.ToString(), y.ToString(), file, "0",
-     "bgra", dw.ToString(), dh.ToString(), (dw * 4).ToString());
-    soundXBadgeKey = key;
-    soundXBadgeShown = true;
-   }
-   if (soundXBadgeTimer == null) {
-    soundXBadgeTimer = new System.Windows.Forms.Timer();
-    soundXBadgeTimer.Tick += (s, e) => {
-     soundXBadgeTimer.Stop();
-     if (!spatialAtmosActive) HideSoundXBadge();
-    };
-   }
-   soundXBadgeTimer.Stop();
-   if (!persistent) { soundXBadgeTimer.Interval = 3000; soundXBadgeTimer.Start(); }
-  } catch { }
  }
  async Task<string> DownloadAtmosBridge() {
   string zip = Path.Combine(AtmosDir, "harletty-bridge.zip");

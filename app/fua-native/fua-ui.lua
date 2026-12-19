@@ -13,6 +13,7 @@ local episodePanel=isLite and {open=false,available=noop,active=noop,draw=noop,w
 local trackFlags=dofile(utils.join_path(scriptDir,'track-flags.lua'))
 local navigation
 local menuZones,menuIndex,menuParent,menuDraft={},1,nil,{}
+local function soundXActive()local value=mp.get_property_native('user-data/fua-sound-x');return value==true or value=='true' end
 local function hdrXpActive()local value=mp.get_property_native('user-data/fua-hdr-xp');return value==true or value=='true' end
 local logoKey=nil
 local rtxLogoKey=nil
@@ -331,14 +332,14 @@ draw=function()
   return level
  end
  local function icon(x,y,name,fn,hint)
-    local hints={['≡']=(isLite and 'Fechar vídeo' or 'Voltar à biblioteca'),['♫']='Escolher áudio',['▤']='Escolher legenda',['◖']='Silenciar',['×']='Ativar som',play='Reproduzir',pause='Pausar',['↶']='Voltar 10 segundos',['↷']='Avançar 10 segundos',RTX='Ligar/desligar RTX HDR',['▣']='Salvar imagem do vídeo',['ⓘ']='Informações do vídeo',['⛶']='Tela cheia',['—']='Minimizar',['□']='Maximizar / restaurar'}
+    local hints={['≡']=(isLite and 'Fechar vídeo' or 'Voltar à biblioteca'),['♫']='Escolher áudio',['▤']='Escolher legenda',['◖']='Silenciar',['×']='Ativar som',play='Reproduzir',pause='Pausar',['↶']='Voltar 10 segundos',['↷']='Avançar 10 segundos',RTX='Ligar/desligar RTX HDR',SX='Sound X · ligar/desligar (O)',['▣']='Salvar imagem do vídeo',['ⓘ']='Informações do vídeo',['⛶']='Tela cheia',['—']='Minimizar',['□']='Maximizar / restaurar'}
   local navId=(name=='play' or name=='pause')and 'playback' or (name=='×' or name=='◖')and 'mute' or name:match('^[%d%.]+×$')and 'speed' or name
   local focused=false
   if y>100 and name~='cast-next' and name~='cast-prev' then focused=navigation.add(navId,fn)end
   if menuKind or episodePanel.open then focused=false end
   local hitWidth=name=='HDR XP' and 76 or name=='A4K' and 96 or 42
   local level=zone(x-hitWidth/2,y-22,hitWidth,44,fn,hint or hints[name] or 'Velocidade de reprodução',focused)
-  local active=(name=='episodes' and episodePanel.open) or (name=='A4K' and shaderIndex>1) or (name=='RTX' and hdrLabel:find('confirmado')) or (name=='HDR XP' and hdrXpActive()) or (name=='♫' and menuKind=='audio') or (name=='▤' and menuKind=='sub') or (name=='≡' and menuKind=='main')
+  local active=(name=='episodes' and episodePanel.open) or (name=='A4K' and shaderIndex>1) or (name=='RTX' and hdrLabel:find('confirmado')) or (name=='HDR XP' and hdrXpActive()) or (name=='SX' and soundXActive()) or (name=='♫' and menuKind=='audio') or (name=='▤' and menuKind=='sub') or (name=='≡' and menuKind=='main')
   local tint=(name=='×' and y<100 and level>0.08) and '6E62FF' or ((active or level>0.08) and accent or 'FFFFFF')
   local baseScale=({['▣']=0.82,['ⓘ']=0.88,['⛶']=0.88})[name] or 1
   local scale=baseScale*(1+0.10*level)
@@ -392,7 +393,7 @@ draw=function()
    for i=0,32 do local t=-math.pi*.8+math.pi*1.6*i/32;points[#points+1]={sign*math.cos(t)*10,-3+math.sin(t)*10}end;path(points)
    local px,py=sign*math.cos(-math.pi*.8)*10,-3+math.sin(-math.pi*.8)*10
    stroke(px,py,px+sign*5,py);stroke(px,py,px,py-5)
-  elseif name=='RTX' or name=='HDR XP' then -- text only
+  elseif name=='RTX' or name=='HDR XP' or name=='SX' then -- text only
   elseif name=='▣' then rect(0,1,24,17,3);path({{-7,-7},{-5,-11},{4,-11},{7,-7}});arc(0,1,5,0,math.pi*2)
   elseif name=='ⓘ' then arc(0,0,11,0,math.pi*2);stroke(0,-1,0,6);disk(0,-6,1.25)
   elseif name=='⛶' then
@@ -429,6 +430,11 @@ draw=function()
      logoKey=signature
     end
    else text(x,y,'HDR XP',13*scale,5,tint,active)end
+  elseif name=='SX' then
+   -- Abreviação da logo Sound X: S fino branco, X forte; X ciano/azul
+   -- (#22C8E5 da logo, em BGR do ASS) ligado, branco desligado.
+   text(x-9*scale,y,'S',17*scale,5,'FFFFFF')
+   text(x+9*scale,y,'X',17*scale,5,active and 'E5C822' or 'FFFFFF',true)
   elseif name=='↶' or name=='↷' then text(x,y-3,'10',9*scale,5,tint)
   elseif name:match('^[%d%.]+×$') then text(x,y,name,16.5*scale,5,tint,true)end
 
@@ -495,12 +501,19 @@ draw=function()
  icon(W/2,cy,mp.get_property_bool('pause') and 'play' or 'pause',function()mp.commandv('cycle','pause')end)
  icon(W/2+62,cy,'↷',function()mp.commandv('seek',10)end)
  local speed=mp.get_property_number('speed',1)
- icon(W-(378+(episodePanel.available() and 46 or 0)),cy,'A4K',function()menuKind=menuKind=='shaders' and nil or 'shaders';draw()end,'Anime4K · '..shaderProfiles[shaderIndex].id)
- icon(W-(312+(episodePanel.available() and 46 or 0)),cy,string.format('%.1f×',speed),function()menuKind=menuKind=='speed' and nil or 'speed';draw()end,'Velocidade de reprodução')
- icon(W-(264+(episodePanel.available() and 46 or 0)),cy,'RTX',function()host('rtx')end)
- icon(W-(198+(episodePanel.available() and 46 or 0)),cy,'HDR XP',function()host('hdr-xp')end,'HDR XP · alternar modos (Shift+H)')
- icon(W-(132+(episodePanel.available() and 46 or 0)),cy,'▣',function()host('screenshot')end)
- icon(W-(86+(episodePanel.available() and 46 or 0)),cy,'ⓘ',function()mp.commandv('script-message','fua-stats-cycle')end)
+ -- SX entra antes do A4K empurrando o grupo de selos 46 para a esquerda,
+ -- sem apertar os vizinhos; em janela estreita (W pequeno) ele some e o
+ -- grupo volta às posições originais. O selo HDR acompanha via propriedade.
+ local sxShift=W>=1080 and 46 or 0
+ mp.set_property_number('user-data/fua-sx-shift',sxShift)
+ local rightShift=(episodePanel.available() and 46 or 0)+sxShift
+ if sxShift>0 then icon(W-(378+rightShift-46),cy,'SX',function()host('sound-x')end)end
+ icon(W-(378+rightShift),cy,'A4K',function()menuKind=menuKind=='shaders' and nil or 'shaders';draw()end,'Anime4K · '..shaderProfiles[shaderIndex].id)
+ icon(W-(312+rightShift),cy,string.format('%.1f×',speed),function()menuKind=menuKind=='speed' and nil or 'speed';draw()end,'Velocidade de reprodução')
+ icon(W-(264+rightShift),cy,'RTX',function()host('rtx')end)
+ icon(W-(198+rightShift),cy,'HDR XP',function()host('hdr-xp')end,'HDR XP · alternar modos (Shift+H)')
+ icon(W-(132+rightShift),cy,'▣',function()host('screenshot')end)
+ icon(W-(86+rightShift),cy,'ⓘ',function()mp.commandv('script-message','fua-stats-cycle')end)
  if episodePanel.available() then icon(W-86,cy,'episodes',function()menuKind=nil;episodePanel.toggle();draw()end,'Episódios disponíveis')end
  icon(W-40,cy,'⛶',function()host('fullscreen')end)
 
