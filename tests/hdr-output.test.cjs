@@ -9,6 +9,7 @@ partial class FuaNative : Form {
  System.Web.Script.Serialization.JavaScriptSerializer json=new System.Web.Script.Serialization.JavaScriptSerializer();
  int sends;
  string DataFile(string name){return System.IO.Path.Combine(".deps/hdr-policy-test",name);}
+ static void WriteTextAtomic(string path,string contents){System.IO.File.WriteAllText(path,contents);}
  string Get(string name){string value;return options.TryGetValue(name,out value)?value:"";}
  void Send(params string[] args){sends++;if(args[0]=="set")options[args[1]]=args[2];}
  static void Check(bool value,string message){if(!value)throw new Exception(message);}
