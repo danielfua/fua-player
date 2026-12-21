@@ -90,7 +90,7 @@ partial class FuaNative : Form {
   Padding = ExpandedWindow ? Padding.Empty : new Padding(edge);
  }
 
- bool standalone;
+ bool standalone;string directFile;
  bool fitExternalWindow;
  [DllImport("runtime\\MediaInfo.dll")]static extern IntPtr MediaInfo_New();
  [DllImport("runtime\\MediaInfo.dll",CharSet=CharSet.Unicode)]static extern IntPtr MediaInfo_Open(IntPtr h,string path);
@@ -98,11 +98,11 @@ partial class FuaNative : Form {
  [DllImport("runtime\\MediaInfo.dll",CharSet=CharSet.Unicode)]static extern IntPtr MediaInfo_Get(IntPtr h,int kind,int stream,string parameter,int info,int search);
  [DllImport("runtime\\MediaInfo.dll")]static extern void MediaInfo_Delete(IntPtr h);
  void PreSizeExternalWindow(string[] args){
-  if(!standalone||args.Length==0||!File.Exists(args[0]))return;
+  if(!standalone||directFile==null)return;
   IntPtr probe=IntPtr.Zero;
   try{
    probe=MediaInfo_New();MediaInfo_Option(probe,"ParseSpeed","0");
-   if(MediaInfo_Open(probe,args[0])==IntPtr.Zero)return;
+   if(MediaInfo_Open(probe,directFile)==IntPtr.Zero)return;
    Func<string,double> read=key=>{double value;return double.TryParse(Marshal.PtrToStringUni(MediaInfo_Get(probe,1,0,key,1,0)),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out value)?value:0;};
    double width=read("Width"),height=read("Height"),aspect=read("DisplayAspectRatio");
    if(width<=0||height<=0)return;
@@ -174,9 +174,9 @@ partial class FuaNative : Form {
  int SendSync(params string[] args){if(mpv==IntPtr.Zero||cmdSync==null)return -1;IntPtr a=Marshal.AllocHGlobal((args.Length+1)*IntPtr.Size);IntPtr[] b=new IntPtr[args.Length];try{for(int i=0;i<args.Length;i++){b[i]=Utf(args[i]);Marshal.WriteIntPtr(a,i*IntPtr.Size,b[i]);}Marshal.WriteIntPtr(a,args.Length*IntPtr.Size,IntPtr.Zero);return cmdSync(mpv,a);}finally{foreach(IntPtr p in b)if(p!=IntPtr.Zero)Marshal.FreeHGlobal(p);Marshal.FreeHGlobal(a);}}
  double Number(string k){if(k=="volume"&&systemVolumeAvailable)return systemVolume;double d;return double.TryParse(Get(k),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out d)?d:0;}
  Button Btn(string label,Action action){Button b=new Button();b.Text=label;b.AutoSize=true;b.Height=32;b.FlatStyle=FlatStyle.Flat;b.ForeColor=Color.White;b.BackColor=Color.FromArgb(30,42,54);b.Click+=(s,e)=>action();controls.Controls.Add(b);return b;}
- public FuaNative(string[] args){standalone=LiteMode||Array.IndexOf(args,"--standalone")>=0;bridgeMode=Array.IndexOf(args,"--bridge")>=0;Text=AppTitle;FormBorderStyle=FormBorderStyle.None;BackColor=Color.FromArgb(10,16,23);ForeColor=Color.White;Rectangle area=Screen.PrimaryScreen.WorkingArea;Size=new Size((int)(area.Width*0.92),(int)(area.Height*0.92));MinimumSize=standalone?new Size(160,90):new Size(700,420);StartPosition=FormStartPosition.CenterScreen;WindowState=FormWindowState.Normal;KeyPreview=true;Directory.CreateDirectory(DataRoot);TrimNativeLog();InitShortcuts();Application.AddMessageFilter(new ShortcutFilter(this));
+ public FuaNative(string[] args){bridgeMode=Array.IndexOf(args,"--bridge")>=0;foreach(string a in args)if(!a.StartsWith("--")&&File.Exists(a)){directFile=Path.GetFullPath(a);break;}standalone=LiteMode||Array.IndexOf(args,"--standalone")>=0||(directFile!=null&&!bridgeMode&&Array.IndexOf(args,"--library")<0);Text=AppTitle;FormBorderStyle=FormBorderStyle.None;BackColor=Color.FromArgb(10,16,23);ForeColor=Color.White;Rectangle area=Screen.PrimaryScreen.WorkingArea;Size=new Size((int)(area.Width*0.92),(int)(area.Height*0.92));MinimumSize=standalone?new Size(160,90):new Size(700,420);StartPosition=FormStartPosition.CenterScreen;WindowState=FormWindowState.Normal;KeyPreview=true;Directory.CreateDirectory(DataRoot);TrimNativeLog();InitShortcuts();Application.AddMessageFilter(new ShortcutFilter(this));
 #if FUA_LITE
- if(args.Length==0||!File.Exists(args[0])){SetVideoWindowSize(1280,720);StartPosition=FormStartPosition.Manual;}
+ if(directFile==null){SetVideoWindowSize(1280,720);StartPosition=FormStartPosition.Manual;}
 #endif
  PreSizeExternalWindow(args);
  UpdateWindowPadding();
@@ -193,7 +193,7 @@ partial class FuaNative : Form {
 
  browser.Dock=DockStyle.Fill;browser.DefaultBackgroundColor=Color.FromArgb(10,16,23);Controls.Add(browser);browser.Visible=false;Shown+=(s,e)=>{if(!standalone&&!full)ToggleFull();StartPlayer(args);
 #if FUA_LITE
- if(!bridgeMode&&(args.Length==0||!File.Exists(args[0])))ShowLiteStart();
+ if(!bridgeMode&&directFile==null)ShowLiteStart();
 #endif
  BeginInvoke((Action)(()=>{FrontWindow();var startupFront=new System.Windows.Forms.Timer();int attempts=0;startupFront.Interval=500;startupFront.Tick+=(sender,eventArgs)=>{FrontWindow();if(++attempts>=2){startupFront.Stop();startupFront.Dispose();}};startupFront.Start();}));};FormClosing+=(s,e)=>{SaveExternal();SaveHdrXpPeaks();SavePlayerPreferences();Emit();timer.Stop();pointerTimer.Stop();SetCursor(LoadCursor(IntPtr.Zero,new IntPtr(32512)));};FormClosed+=(s,e)=>{if(mpv!=IntPtr.Zero){destroy(mpv);mpv=IntPtr.Zero;}};
  }
@@ -230,10 +230,10 @@ void ToggleFull(){
  string[][] settings={new[]{"config","no"},new[]{"screenshot-format","jxl"},new[]{"screenshot-high-bit-depth","yes"},new[]{"screenshot-tag-colorspace","yes"},new[]{"screenshot-jxl-distance","0"},new[]{"screenshot-jxl-effort","4"},new[]{"alang","pt-BR,por"},new[]{"slang","pt-BR,por"},new[]{"subs-with-matching-audio","forced"},new[]{"subs-fallback","no"},new[]{"vo","gpu-next"},new[]{"gpu-api","d3d11"},new[]{"gpu-context","d3d11"},new[]{"hwdec","d3d11va"},new[]{"wid",video.Handle.ToInt64().ToString()},new[]{"keep-open","yes"},new[]{"input-default-bindings","no"},new[]{"input-vo-keyboard","no"},new[]{"osc","no"},new[]{"cursor-autohide","always"},new[]{"target-colorspace-hint","no"},new[]{"target-trc","srgb"},new[]{"hdr-compute-peak","yes"},new[]{"tone-mapping","bt.2446a"},new[]{"gamut-mapping-mode","perceptual"},new[]{"scale","ewa_lanczossharp"},new[]{"cscale","ewa_lanczossharp"},new[]{"dscale","mitchell"},new[]{"correct-downscaling","yes"},new[]{"sigmoid-upscaling","yes"},new[]{"linear-downscaling","yes"},new[]{"deband","yes"},new[]{"deband-iterations","2"},new[]{"deband-threshold","48"},new[]{"deband-range","16"},new[]{"deband-grain","4"},new[]{"cache","auto"},new[]{"demuxer-seekable-cache","no"},new[]{"demuxer-max-bytes","768MiB"},new[]{"demuxer-max-back-bytes","256MiB"}};
  foreach(string[] kv in settings){int code=Set(kv[0],kv[1]);if(code<0)File.AppendAllText(DataFile("native.log"),"Opcao recusada: "+kv[0]+"="+kv[1]+Environment.NewLine);}
  ApplySpatialAtmos();ApplyAdvancedVideoConfig();IntPtr level=Utf("v");logs(mpv,level);Marshal.FreeHGlobal(level);if(init(mpv)<0)throw new Exception("Falha ao iniciar mpv");
- Send("load-script",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"thumbfast.lua"));SyncSystemVolume();LoadPlayerPreferences();LoadHdrOutputMode();ApplySubtitleSettings();RefreshDisplayColor();Send("set","user-data/fua-lite",LiteMode?"true":"false");PublishSoundXState();LoadEqualizer();Send("load-script",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fua-ui.lua"));timer.Interval=200;timer.Tick+=(s,e)=>{try{SyncSystemVolume();TickPlayer();}catch(Exception ex){lastError=ex.Message;}};timer.Start();pointerTimer.Interval=15;pointerTimer.Tick+=(s,e)=>{try{ForwardPointer();}catch{}};pointerTimer.Start();if(Array.IndexOf(args,"--library")>=0)InitLibrary();if(bridgeMode){Thread t=new Thread(ReadCommands);t.IsBackground=true;t.Start();}else if(args.Length>0&&File.Exists(args[0]))Open(args[0],0);else info.Text="Abra um video. RTX HDR requer tela HDR com HDR ativo no Windows.";
+ Send("load-script",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"thumbfast.lua"));SyncSystemVolume();LoadPlayerPreferences();LoadHdrOutputMode();ApplySubtitleSettings();RefreshDisplayColor();Send("set","user-data/fua-lite",LiteMode?"true":"false");PublishSoundXState();LoadEqualizer();Send("load-script",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fua-ui.lua"));timer.Interval=200;timer.Tick+=(s,e)=>{try{SyncSystemVolume();TickPlayer();}catch(Exception ex){lastError=ex.Message;}};timer.Start();pointerTimer.Interval=15;pointerTimer.Tick+=(s,e)=>{try{ForwardPointer();}catch{}};pointerTimer.Start();if(Array.IndexOf(args,"--library")>=0)InitLibrary();if(bridgeMode){Thread t=new Thread(ReadCommands);t.IsBackground=true;t.Start();}else if(directFile!=null)Open(directFile,0);else info.Text="Abra um video. RTX HDR requer tela HDR com HDR ativo no Windows.";
  }catch(Exception ex){lastError=ex.Message;Console.WriteLine(json.Serialize(new{error=lastError}));MessageBox.Show(lastError,"Fua Player");Close();}}
  void ReadCommands(){JavaScriptSerializer inputJson=new JavaScriptSerializer();string l;while((l=Console.ReadLine())!=null){try{Dictionary<string,object> d=inputJson.Deserialize<Dictionary<string,object>>(l);BeginInvoke((Action)(()=>{string a=Convert.ToString(d["action"]);if(a=="open")Open(Convert.ToString(d["file"]),Convert.ToDouble(d["position"]),d.ContainsKey("paused") && Convert.ToBoolean(d["paused"]));if(a=="hdr-xp")ToggleHdrXp();if(a=="hdr-output")SetHdrOutputMode(Convert.ToString(d["mode"]));if(a=="shader-menu")Send("script-message","fua-open-shaders");if(a=="shader")Send("script-message","fua-shader-select",Convert.ToString(d["id"]));if(a=="preview")Send("script-message","fua-preview-test",Convert.ToString(((Dictionary<string,object>)d["request"])["seconds"],System.Globalization.CultureInfo.InvariantCulture));if(a=="front")FrontWindow();if(a=="fullscreen")ToggleFull();if(a=="menu-key")Send("script-message","fua-menu-key",Convert.ToString(d["key"]));if(a=="menu-scroll")Send("script-message","fua-menu-scroll",Convert.ToString(d["delta"]));if(a=="shortcut")InvokeShortcut(Convert.ToString(d["id"]));if(a=="audio")Send("script-message","fua-select-audio",Convert.ToString(d["id"]));if(a=="volume")Send("set","volume",Convert.ToString(d["value"]));if(a=="capture"){Send("set","pause","yes");string captureFile=Convert.ToString(d["file"]);if(string.Equals(Path.GetExtension(captureFile),".jxl",StringComparison.OrdinalIgnoreCase))SaveVideoFrame(captureFile);else Send("screenshot-to-file",captureFile,"window");}if(a=="library")ShowLibrary();if(a=="quit")Close();}));}catch{}}}
- void Open(string file,double position,bool paused=false){CloseCast();SaveExternal();if(standalone&&position<=0)position=ExternalResume(file);startPaused=paused;ShowPlayback();current=file;resume=position;ready=false;fitExternalWindow=standalone;lastError="";UpdateRtxFilter();Text=AppTitle+" - "+Path.GetFileName(file);Send("loadfile",file,"replace");FrontWindow();}
+ void Open(string file,double position,bool paused=false){if(standalone)try{File.AppendAllText(DataFile("native.log"),DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+" Abertura direta: "+file+Environment.NewLine);}catch{}CloseCast();SaveExternal();if(standalone&&position<=0)position=ExternalResume(file);startPaused=paused;ShowPlayback();current=file;resume=position;ready=false;fitExternalWindow=standalone;lastError="";UpdateRtxFilter();Text=AppTitle+" - "+Path.GetFileName(file);Send("loadfile",file,"replace");FrontWindow();}
  sealed class ShortcutFilter:IMessageFilter {
   readonly FuaNative owner;public ShortcutFilter(FuaNative value){owner=value;}
   public bool PreFilterMessage(ref Message message){
@@ -365,6 +365,10 @@ void Emit(){if(mpv==IntPtr.Zero)return;if(lastHud!=rtx){lastHud=rtx;Send("script
    LogUnhandled("UnobservedTaskException",e.Exception);
   };
   if(Array.IndexOf(args,"--bridge")>=0){Console.SetIn(new StreamReader(Console.OpenStandardInput(),Encoding.UTF8));Console.SetOut(new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)){AutoFlush=true});}
+  // Registra a associação de vídeo (HKCU) pra o Fua aparecer em "Abrir
+  // com"/Aplicativos padrão; quem escolhe o padrão é o usuário.
+  string rootExe=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..","FuaPlayer.exe"));
+  FuaFileAssociation.Register(LiteMode||!File.Exists(rootExe)?Application.ExecutablePath:rootExe,AppTitle,LiteMode?"FuaPlayerLite.Video":"FuaPlayer.Video");
   Application.EnableVisualStyles();Application.Run(new FuaNative(args));
  }
 }
