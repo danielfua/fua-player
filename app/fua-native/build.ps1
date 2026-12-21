@@ -27,6 +27,3 @@ if($LASTEXITCODE -ne 0){throw 'Erro ao compilar fotos do elenco'}
 
 & 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe' /nologo /target:exe /platform:x64 /reference:System.Drawing.dll /reference:System.Web.Extensions.dll ("/out:"+(Join-Path $PSScriptRoot 'EpisodeArtwork.exe')) (Join-Path $PSScriptRoot 'EpisodeArtwork.cs')
 if($LASTEXITCODE -ne 0){throw 'Erro ao compilar miniaturas dos episódios'}
-
-& 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe' /nologo /target:exe /platform:x64 /reference:System.Drawing.dll ("/out:"+(Join-Path $PSScriptRoot 'WindowsThumbnail.exe')) (Join-Path $PSScriptRoot 'WindowsThumbnail.cs')
-if($LASTEXITCODE -ne 0){throw 'Erro ao compilar miniaturas do Windows'}

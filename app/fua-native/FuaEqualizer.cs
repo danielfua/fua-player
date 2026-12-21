@@ -23,11 +23,12 @@ partial class FuaNative {
  Dictionary<string, object> AudioSettings() {
   try {
    return json.Deserialize<Dictionary<string, object>>(
-    File.ReadAllText(DataFile("audio-settings.json")));
+    File.ReadAllText(DataFile("audio-settings.json")))
+    ?? new Dictionary<string, object>();
   } catch { return new Dictionary<string, object>(); }
  }
  void SaveAudioSettings(Dictionary<string, object> values) {
-  File.WriteAllText(DataFile("audio-settings.json"), json.Serialize(values));
+  WriteTextAtomic(DataFile("audio-settings.json"), json.Serialize(values));
  }
  int[] EqualizerGains() {
   var gains = new int[EqFrequencies.Length];
@@ -85,13 +86,30 @@ partial class FuaNative {
    AutoSize = true, ForeColor = muted,
    Location = new Point(0, (int)(24 * scale))
   });
+  // Som ao vivo a cada mexida, mas a gravação espera o slider parar
+  // (debounce): sem isso cada tick do slider reescrevia o JSON inteiro.
+  var saveTimer = new System.Windows.Forms.Timer { Interval = 400 };
+  bool savePending = false;
+  Action flushSave = () => {
+   saveTimer.Stop();
+   if (!savePending) return;
+   savePending = false;
+   SaveEqualizerGains(gains);
+  };
+  Action scheduleSave = () => {
+   savePending = true;
+   saveTimer.Stop();
+   saveTimer.Start();
+  };
+  saveTimer.Tick += (s, e) => flushSave();
+  panel.Disposed += (s, e) => { flushSave(); saveTimer.Dispose(); };
   var sliders = new TrackBar[EqFrequencies.Length];
   var valueLabels = new Label[EqFrequencies.Length];
   bool updating = false;
   Action refresh = () => {
    updating = true;
    for (int i = 0; i < sliders.Length; i++) {
-    sliders[i].Value = -gains[i]; // TrackBar vertical: mínimo em cima
+    sliders[i].Value = gains[i]; // TrackBar vertical: máximo em cima
     valueLabels[i].Text = (gains[i] > 0 ? "+" : "") + gains[i];
    }
    updating = false;
@@ -114,10 +132,10 @@ partial class FuaNative {
    };
    slider.ValueChanged += (s, e) => {
     if (updating) return;
-    gains[index] = -slider.Value;
+    gains[index] = slider.Value;
     valueLabels[index].Text = (gains[index] > 0 ? "+" : "") + gains[index];
     ApplyEqualizer(gains);
-    SaveEqualizerGains(gains);
+    scheduleSave();
    };
    sliders[i] = slider;
    panel.Controls.Add(slider);
@@ -150,11 +168,11 @@ partial class FuaNative {
     Array.Copy(EqPresets[preset], gains, gains.Length);
     refresh();
     ApplyEqualizer(gains);
-    SaveEqualizerGains(gains);
+    scheduleSave();
    };
    presetRow.Controls.Add(button);
   }
   refresh();
-  return () => { ApplyEqualizer(gains); SaveEqualizerGains(gains); };
+  return () => { ApplyEqualizer(gains); savePending = true; flushSave(); };
  }
 }

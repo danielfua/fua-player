@@ -60,6 +60,8 @@ mp.options.read_options(options, "thumbfast")
 -- Fua adaptation: bundled extractor and per-installation preview settings.
 local fua_dir = mp.utils.split_path(debug.getinfo(1, 'S').source:gsub('^@', ''))
 options.mpv_path = mp.utils.join_path(fua_dir, 'runtime/mpv.exe')
+-- Pipe e quadro temporário ganham o PID mais abaixo (unique), então
+-- instâncias simultâneas do player não disputam o mesmo pipe/arquivo.
 options.socket = 'fua-thumbfast'
 options.direct_io = true
 options.hwdec = true

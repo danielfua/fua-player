@@ -439,6 +439,8 @@ draw=function()
    -- Logo abreviada SX (arte própria em sound-x/sx-*.svg): S fino branco,
    -- X forte branco desligado e ciano/azul ligado, como bitmap nítido.
    local asset=sxLogos[active and 'on' or 'off']
+   -- Texto por baixo: se o bitmap falhar, o SX continua visível.
+   text(x,y,'SX',16*scale,5,active and 'E5C822' or 'FFFFFF',true)
    if asset then
     local dh=math.max(1,math.floor(17*scale*h/H));local dw=math.max(1,math.floor(dh*asset.width/asset.height))
     local px=math.floor(x*w/W-dw/2);local py=math.floor(y*h/H-dh/2)
@@ -517,9 +519,9 @@ draw=function()
  -- A4K 342, SX 394. Respiros comprimidos em relação ao desenho antigo
  -- para o SX caber sem empurrar o selo HDR sobre os botões centrais;
  -- o selo HDR termina 10 antes do SX (offset 423) ou do A4K (385).
- -- Em janela estreita (W<1180) o SX some e nada se aperta.
+ -- Em janela muito estreita (W<1024) o SX some e nada se aperta.
  local ep=episodePanel.available() and 46 or 0
- local sxShown=W>=1180
+ local sxShown=W>=1024
  mp.set_property_number('user-data/fua-hdr-badge-offset',(sxShown and 423 or 385)+ep)
  if sxShown then icon(W-(394+ep),cy,'SX',function()host('sound-x')end)
  elseif sxLogoKey then mp.commandv('overlay-remove',64);sxLogoKey=nil end
@@ -759,7 +761,22 @@ mp.add_forced_key_binding('ESC','fua-back',function()host('library')end)
 mp.add_forced_key_binding('f','fua-full',function()host('fullscreen')end)
 mp.observe_property('pause','bool',update_visibility)
 mp.register_event('file-loaded',function()menuKind=nil;dragging=false;sliderDrag=nil;controlsDismissed=false;castClosing=false;castFrom=0;castAt=0;update_visibility()end)
-mp.add_periodic_timer(1/45,function()if visible then update_visibility()end end)
+-- Redesenho a 45 fps só tocando ou animando; pausado e parado, ~4 fps
+-- bastam para o prazo da navegação, o brilho da dica e o feedback de
+-- volume, sem a UI ficar redesenhando o mesmo quadro à toa.
+local idleTicks=0
+mp.add_periodic_timer(1/45,function()
+ if not visible then return end
+ local castTarget=mp.get_property_native('user-data/fua-cast-open')==true and 130 or 0
+ local animating=not mp.get_property_bool('pause') or dragging or sliderDrag~=nil or castClosing
+  or math.abs(castLift-castTarget)>.3 or math.abs(castScroll-castOffset)>=.005
+  or math.abs(episodePanel.amount-(episodePanel.open and 1 or 0))>=.002
+  or math.abs(episodePanel.scroll-episodePanel.offset)>=.05
+  or mp.get_time()-hintAppearedAt<1 or mp.get_time()<volumeFeedbackUntil
+ if animating then idleTicks=0;update_visibility();return end
+ idleTicks=idleTicks+1
+ if idleTicks>=11 then idleTicks=0;update_visibility()end
+end)
 mp.register_script_message('fua-hdr',function(label)hdrLabel=label;draw()end)
 mp.msg.info('Fua overlay controls loaded - native pointer and clicks v2')
 
