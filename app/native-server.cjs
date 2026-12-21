@@ -25,6 +25,19 @@ const server=http.createServer(async(req,res)=>{
    }catch(e){res.writeHead(500);res.end(JSON.stringify({error:e.message}))}
    return;
   }
+  if(u.pathname==='/api/native/open'&&req.method==='POST'){
+   if(req.headers.origin!==origin){res.writeHead(403);res.end();return}
+   try{
+    let body='';
+    for await(const chunk of req){body+=chunk;if(body.length>8192)throw Error('Pedido muito grande')}
+    const file=JSON.parse(body).file;
+    if(typeof file!=='string'||!fs.existsSync(file))throw Error('O vídeo não foi encontrado.');
+    await require('./fua-native/bridge.cjs').open(path.resolve(file),0);
+    res.setHeader('Content-Type','application/json');
+    res.end(JSON.stringify({ready:true}));
+   }catch(e){res.writeHead(500);res.end(JSON.stringify({error:e.message}))}
+   return;
+  }
   if(u.pathname==='/api/maintenance/shutdown'&&req.method==='POST'){
    if(req.headers.origin!==origin){res.writeHead(403);res.end();return}
    await media.flush();
