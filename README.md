@@ -8,6 +8,8 @@ Player de mídia para Windows x64, com biblioteca de filmes e séries, reproduç
 
 * Capas, logos, sinopses, elenco, temporadas, episódios e informações técnicas dos arquivos.
 * Retomada por episódio e leitura/gravação dos arquivos de progresso compatíveis com Nova Video Player.
+* Sound X (experimental, desligado por padrão): em **Configurações → Áudio**, renderiza os objetos de altura de faixas Dolby Atmos/DTS:X para fone comum, via motor Omniphony (não é Dolby Atmos oficial/certificado). A logo Sound X fica branca com o recurso desligado e com o X azul quando ligado, nas configurações e no ícone SX da barra de controles (X azul quando ligado, branco quando desligado; clicar alterna). Na primeira ativação o player baixa o componente Sound X (bridge oficial, não vem no pacote) conferindo o SHA-256. Nesse modo, desligue o DTS/som espacial do fone e do Windows. A tecla **O** liga/desliga o Sound X e **Shift+O** mostra/oculta os pontos dos objetos sobre o vídeo durante o filme, para comparar com o DTS do fone (ambas editáveis em Teclas de atalho).
+* Equalizador de áudio em **Configurações → Áudio**: 10 bandas (31 Hz a 16 kHz, ±12 dB) com presets Flat, Voz/diálogo, Cinema, Graves e Agudos, aplicado ao vivo e salvo; vale com o Sound X ligado ou desligado, e no Flat o som fica original.
 * Preferência por áudio PT-BR; legenda forçada em português quando o áudio é português e legenda completa em português para áudio original, se as faixas forem identificadas no arquivo.
 * Áudio e legendas com listas roláveis; legendas ASS/SSA, SRT e PGS suportadas pelo motor.
 * Atalhos editáveis, ajustes de imagem, informações de reprodução em páginas e retorno à biblioteca ao terminar.
@@ -69,7 +71,7 @@ As capturas usam JXL sem perdas por padrão, com data e milissegundos no nome. P
 
 Fua Player Lite (somente reprodução)
 ----------------------------------
-A edição Lite é compilada com FUA_LITE e compartilha o mecanismo de reprodução da versão completa. Não depende de Node, WebView2 ou servidor de biblioteca. Mantém HDR XP, RTX HDR, Anime4K, áudio, legendas, prévias, capturas e retomada de arquivos locais. Recursos de catálogo, elenco e episódios pertencem à edição completa.
+A edição Lite tem repositório próprio em https://github.com/danielfua/fua-player-lite e compartilha o mecanismo de reprodução da versão completa. Não depende de Node, WebView2 ou servidor de biblioteca. Mantém HDR XP, RTX HDR, Anime4K, áudio, legendas, prévias, capturas e retomada de arquivos locais. Recursos de catálogo, elenco e episódios pertencem à edição completa.
 
 Para gerar o ZIP: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-lite-release.ps1`.
 O resultado fica em `dist/FuaPlayerLite-Portable-1.0.2-Windows-x64.zip`, com SHA256 ao lado. Extraia tudo e abra `FuaPlayerLite.exe`. Os dados ficam na pasta `data` desse pacote; use uma pasta separada da edição completa. Requer Windows x64 e .NET Framework 4.8.

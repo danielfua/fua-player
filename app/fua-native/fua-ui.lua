@@ -16,6 +16,12 @@ local menuZones,menuIndex,menuParent,menuDraft={},1,nil,{}
 local function hdrXpActive()local value=mp.get_property_native('user-data/fua-hdr-xp');return value==true or value=='true' end
 local logoKey=nil
 local rtxLogoKey=nil
+local sxLogoKey=nil
+local sxLogos={}
+for _,state in ipairs({'on','off'})do
+ local prefix=utils.join_path(scriptDir,'sound-x/sx-'..state);local f=io.open(prefix..'.json','r')
+ if f then local asset=utils.parse_json(f:read('*a'));f:close();if asset then asset.file=prefix..'.bgra';sxLogos[state]=asset end end
+end
 local rtxLogos={}
 for _,state in ipairs({'on','off'})do
  local prefix=utils.join_path(scriptDir,'rtx-logos/'..state);local f=io.open(prefix..'.json','r')
@@ -289,7 +295,7 @@ draw=function()
  local w,h=mp.get_osd_size();if w<=0 or h<=0 then return end
  H=uiHeight();W=H*w/h
  mp.set_property_native('user-data/fua-controls-visible',visible)
- if not visible then trackFlags.hide();episodePanel.draw(false,0,0);hideCastPhotos();hideShade();preview.wanted=nil;hide_preview();overlay.data='';overlay:update();if logoKey then mp.commandv('overlay-remove',60);logoKey=nil end;if rtxLogoKey then mp.commandv('overlay-remove',29);rtxLogoKey=nil end;return end
+ if not visible then trackFlags.hide();episodePanel.draw(false,0,0);hideCastPhotos();hideShade();preview.wanted=nil;hide_preview();overlay.data='';overlay:update();if logoKey then mp.commandv('overlay-remove',60);logoKey=nil end;if rtxLogoKey then mp.commandv('overlay-remove',29);rtxLogoKey=nil end;if sxLogoKey then mp.commandv('overlay-remove',64);sxLogoKey=nil end;return end
  local now=mp.get_time();local dt=math.min(0.1,now-frameAt);frameAt=now
  local target=mp.get_property_native('user-data/fua-cast-open')==true and 130 or 0
  local smoothing=1-math.exp(-dt*6.5)
@@ -331,14 +337,14 @@ draw=function()
   return level
  end
  local function icon(x,y,name,fn,hint)
-    local hints={['≡']=(isLite and 'Fechar vídeo' or 'Voltar à biblioteca'),['♫']='Escolher áudio',['▤']='Escolher legenda',['◖']='Silenciar',['×']='Ativar som',play='Reproduzir',pause='Pausar',['↶']='Voltar 10 segundos',['↷']='Avançar 10 segundos',RTX='Ligar/desligar RTX HDR',['▣']='Salvar imagem do vídeo',['ⓘ']='Informações do vídeo',['⛶']='Tela cheia',['—']='Minimizar',['□']='Maximizar / restaurar'}
+    local hints={['≡']=(isLite and 'Fechar vídeo' or 'Voltar à biblioteca'),['♫']='Escolher áudio',['▤']='Escolher legenda',['◖']='Silenciar',['×']='Ativar som',play='Reproduzir',pause='Pausar',['↶']='Voltar 10 segundos',['↷']='Avançar 10 segundos',RTX='Ligar/desligar RTX HDR',SX='Sound X · ligar/desligar (O)',['▣']='Salvar imagem do vídeo',['ⓘ']='Informações do vídeo',['⛶']='Tela cheia',['—']='Minimizar',['□']='Maximizar / restaurar'}
   local navId=(name=='play' or name=='pause')and 'playback' or (name=='×' or name=='◖')and 'mute' or name:match('^[%d%.]+×$')and 'speed' or name
   local focused=false
   if y>100 and name~='cast-next' and name~='cast-prev' then focused=navigation.add(navId,fn)end
   if menuKind or episodePanel.open then focused=false end
-  local hitWidth=name=='HDR XP' and 76 or name=='A4K' and 96 or 42
+  local hitWidth=name=='HDR XP' and 76 or name=='A4K' and 84 or name=='SX' and 46 or 42
   local level=zone(x-hitWidth/2,y-22,hitWidth,44,fn,hint or hints[name] or 'Velocidade de reprodução',focused)
-  local active=(name=='episodes' and episodePanel.open) or (name=='A4K' and shaderIndex>1) or (name=='RTX' and hdrLabel:find('confirmado')) or (name=='HDR XP' and hdrXpActive()) or (name=='♫' and menuKind=='audio') or (name=='▤' and menuKind=='sub') or (name=='≡' and menuKind=='main')
+  local active=(name=='episodes' and episodePanel.open) or (name=='A4K' and shaderIndex>1) or (name=='RTX' and hdrLabel:find('confirmado')) or (name=='HDR XP' and hdrXpActive()) or (name=='SX' and (mp.get_property_native('user-data/fua-sound-x')==true or mp.get_property_native('user-data/fua-sound-x')=='true')) or (name=='♫' and menuKind=='audio') or (name=='▤' and menuKind=='sub') or (name=='≡' and menuKind=='main')
   local tint=(name=='×' and y<100 and level>0.08) and '6E62FF' or ((active or level>0.08) and accent or 'FFFFFF')
   local baseScale=({['▣']=0.82,['ⓘ']=0.88,['⛶']=0.88})[name] or 1
   local scale=baseScale*(1+0.10*level)
@@ -392,7 +398,7 @@ draw=function()
    for i=0,32 do local t=-math.pi*.8+math.pi*1.6*i/32;points[#points+1]={sign*math.cos(t)*10,-3+math.sin(t)*10}end;path(points)
    local px,py=sign*math.cos(-math.pi*.8)*10,-3+math.sin(-math.pi*.8)*10
    stroke(px,py,px+sign*5,py);stroke(px,py,px,py-5)
-  elseif name=='RTX' or name=='HDR XP' then -- text only
+  elseif name=='RTX' or name=='HDR XP' or name=='SX' then -- text only
   elseif name=='▣' then rect(0,1,24,17,3);path({{-7,-7},{-5,-11},{4,-11},{7,-7}});arc(0,1,5,0,math.pi*2)
   elseif name=='ⓘ' then arc(0,0,11,0,math.pi*2);stroke(0,-1,0,6);disk(0,-6,1.25)
   elseif name=='⛶' then
@@ -429,6 +435,18 @@ draw=function()
      logoKey=signature
     end
    else text(x,y,'HDR XP',13*scale,5,tint,active)end
+  elseif name=='SX' then
+   -- Logo abreviada SX (arte própria em sound-x/sx-*.svg): S fino branco,
+   -- X forte branco desligado e ciano/azul ligado, como bitmap nítido.
+   local asset=sxLogos[active and 'on' or 'off']
+   -- Texto por baixo: se o bitmap falhar, o SX continua visível.
+   text(x,y,'SX',16*scale,5,active and 'E5C822' or 'FFFFFF',true)
+   if asset then
+    local dh=math.max(1,math.floor(17*scale*h/H));local dw=math.max(1,math.floor(dh*asset.width/asset.height))
+    local px=math.floor(x*w/W-dw/2);local py=math.floor(y*h/H-dh/2)
+    local signature=table.concat({asset.file,px,py,dw,dh},':')
+    if sxLogoKey~=signature then mp.command_native({name='overlay-add',id=64,x=px,y=py,file=asset.file,offset=0,fmt='bgra',w=asset.width,h=asset.height,stride=asset.width*4,dw=dw,dh=dh});sxLogoKey=signature end
+   else text(x,y,'SX',16*scale,5,active and 'E5C822' or 'FFFFFF',true)end
   elseif name=='↶' or name=='↷' then text(x,y-3,'10',9*scale,5,tint)
   elseif name:match('^[%d%.]+×$') then text(x,y,name,16.5*scale,5,tint,true)end
 
@@ -495,12 +513,24 @@ draw=function()
  icon(W/2,cy,mp.get_property_bool('pause') and 'play' or 'pause',function()mp.commandv('cycle','pause')end)
  icon(W/2+62,cy,'↷',function()mp.commandv('seek',10)end)
  local speed=mp.get_property_number('speed',1)
- icon(W-(378+(episodePanel.available() and 46 or 0)),cy,'A4K',function()menuKind=menuKind=='shaders' and nil or 'shaders';draw()end,'Anime4K · '..shaderProfiles[shaderIndex].id)
- icon(W-(312+(episodePanel.available() and 46 or 0)),cy,string.format('%.1f×',speed),function()menuKind=menuKind=='speed' and nil or 'speed';draw()end,'Velocidade de reprodução')
- icon(W-(264+(episodePanel.available() and 46 or 0)),cy,'RTX',function()host('rtx')end)
- icon(W-(198+(episodePanel.available() and 46 or 0)),cy,'HDR XP',function()host('hdr-xp')end,'HDR XP · alternar modos (Shift+H)')
- icon(W-(132+(episodePanel.available() and 46 or 0)),cy,'▣',function()host('screenshot')end)
- icon(W-(86+(episodePanel.available() and 46 or 0)),cy,'ⓘ',function()mp.commandv('script-message','fua-stats-cycle')end)
+ -- Barra direita redesenhada com larguras medidas (centros a partir da
+ -- direita, +46 quando há episódios): tela cheia 40, episódios 86,
+ -- informações 84, câmera 126, HDR XP 182, RTX 240, velocidade 288,
+ -- A4K 342, SX 394. Respiros comprimidos em relação ao desenho antigo
+ -- para o SX caber sem empurrar o selo HDR sobre os botões centrais;
+ -- o selo HDR termina 10 antes do SX (offset 423) ou do A4K (385).
+ -- Em janela muito estreita (W<1024) o SX some e nada se aperta.
+ local ep=episodePanel.available() and 46 or 0
+ local sxShown=W>=1024
+ mp.set_property_number('user-data/fua-hdr-badge-offset',(sxShown and 423 or 385)+ep)
+ if sxShown then icon(W-(394+ep),cy,'SX',function()host('sound-x')end)
+ elseif sxLogoKey then mp.commandv('overlay-remove',64);sxLogoKey=nil end
+ icon(W-(342+ep),cy,'A4K',function()menuKind=menuKind=='shaders' and nil or 'shaders';draw()end,'Anime4K · '..shaderProfiles[shaderIndex].id)
+ icon(W-(288+ep),cy,string.format('%.1f×',speed),function()menuKind=menuKind=='speed' and nil or 'speed';draw()end,'Velocidade de reprodução')
+ icon(W-(240+ep),cy,'RTX',function()host('rtx')end)
+ icon(W-(182+ep),cy,'HDR XP',function()host('hdr-xp')end,'HDR XP · alternar modos (Shift+H)')
+ icon(W-(126+ep),cy,'▣',function()host('screenshot')end)
+ icon(W-(84+ep),cy,'ⓘ',function()mp.commandv('script-message','fua-stats-cycle')end)
  if episodePanel.available() then icon(W-86,cy,'episodes',function()menuKind=nil;episodePanel.toggle();draw()end,'Episódios disponíveis')end
  icon(W-40,cy,'⛶',function()host('fullscreen')end)
 
@@ -667,8 +697,8 @@ mp.register_script_message('fua-native-wheel',function(nx,ny,delta)
  local x,y=(tonumber(nx)or 0)*width,(tonumber(ny)or 0)*uiHeight()
  local cy=uiHeight()-35-castLift;local area=nil
  if x>=190 and x<=278 and math.abs(y-cy)<=24 then area='volume'
- elseif (math.abs(x-(width-378-(episodePanel.available() and 46 or 0)))<=30 and math.abs(y-cy)<=24)or(menuKind=='shaders' and x>=width-338 and x<=width-28 and y>=uiHeight()-410 and y<=uiHeight()-90)then area='shader'
- elseif (math.abs(x-(width-312-(episodePanel.available() and 46 or 0)))<=21 and math.abs(y-cy)<=24)or(menuKind=='speed' and x>=width-258 and x<=width-28 and y>=uiHeight()-446 and y<=uiHeight()-90)then area='speed'
+ elseif (math.abs(x-(width-342-(episodePanel.available() and 46 or 0)))<=30 and math.abs(y-cy)<=24)or(menuKind=='shaders' and x>=width-338 and x<=width-28 and y>=uiHeight()-410 and y<=uiHeight()-90)then area='shader'
+ elseif (math.abs(x-(width-288-(episodePanel.available() and 46 or 0)))<=21 and math.abs(y-cy)<=24)or(menuKind=='speed' and x>=width-258 and x<=width-28 and y>=uiHeight()-446 and y<=uiHeight()-90)then area='speed'
  elseif not menuKind and math.abs(x-width/2)<=65 and y>=cy-24 then area='cast' end
  if not area then wheelRemainder=0;wheelArea=nil;return end
  if wheelArea~=area then wheelRemainder=0;wheelArea=area end
@@ -731,7 +761,22 @@ mp.add_forced_key_binding('ESC','fua-back',function()host('library')end)
 mp.add_forced_key_binding('f','fua-full',function()host('fullscreen')end)
 mp.observe_property('pause','bool',update_visibility)
 mp.register_event('file-loaded',function()menuKind=nil;dragging=false;sliderDrag=nil;controlsDismissed=false;castClosing=false;castFrom=0;castAt=0;update_visibility()end)
-mp.add_periodic_timer(1/45,function()if visible then update_visibility()end end)
+-- Redesenho a 45 fps só tocando ou animando; pausado e parado, ~4 fps
+-- bastam para o prazo da navegação, o brilho da dica e o feedback de
+-- volume, sem a UI ficar redesenhando o mesmo quadro à toa.
+local idleTicks=0
+mp.add_periodic_timer(1/45,function()
+ if not visible then return end
+ local castTarget=mp.get_property_native('user-data/fua-cast-open')==true and 130 or 0
+ local animating=not mp.get_property_bool('pause') or dragging or sliderDrag~=nil or castClosing
+  or math.abs(castLift-castTarget)>.3 or math.abs(castScroll-castOffset)>=.005
+  or math.abs(episodePanel.amount-(episodePanel.open and 1 or 0))>=.002
+  or math.abs(episodePanel.scroll-episodePanel.offset)>=.05
+  or mp.get_time()-hintAppearedAt<1 or mp.get_time()<volumeFeedbackUntil
+ if animating then idleTicks=0;update_visibility();return end
+ idleTicks=idleTicks+1
+ if idleTicks>=11 then idleTicks=0;update_visibility()end
+end)
 mp.register_script_message('fua-hdr',function(label)hdrLabel=label;draw()end)
 mp.msg.info('Fua overlay controls loaded - native pointer and clicks v2')
 

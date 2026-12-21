@@ -16,10 +16,17 @@ partial class FuaNative {
  new ShortcutDefinition("subtitle-earlier","Adiantar legenda 0,1 segundo",Keys.Z),new ShortcutDefinition("subtitle-later","Atrasar legenda 0,1 segundo",Keys.X),
  new ShortcutDefinition("speed-down","Reduzir velocidade",Keys.OemOpenBrackets),new ShortcutDefinition("speed-up","Aumentar velocidade",Keys.OemCloseBrackets),new ShortcutDefinition("speed-reset","Velocidade normal",Keys.Back),
  new ShortcutDefinition("screenshot","Salvar imagem do vídeo",Keys.S),new ShortcutDefinition("open","Abrir arquivo",Keys.Control|Keys.O),new ShortcutDefinition("shortcuts","Editar atalhos",Keys.Control|Keys.K),
- new ShortcutDefinition("image-reset","Restaurar ajustes de imagem",Keys.Control|Keys.D0),new ShortcutDefinition("rtx","Ligar / desligar RTX HDR",Keys.H),new ShortcutDefinition("hdr-xp","Alternar modos HDR XP",Keys.Shift|Keys.H),new ShortcutDefinition("information","Informações do vídeo",Keys.K)};}
+ new ShortcutDefinition("image-reset","Restaurar ajustes de imagem",Keys.Control|Keys.D0),new ShortcutDefinition("rtx","Ligar / desligar RTX HDR",Keys.H),new ShortcutDefinition("hdr-xp","Alternar modos HDR XP",Keys.Shift|Keys.H),new ShortcutDefinition("information","Informações do vídeo",Keys.K),new ShortcutDefinition("atmos-toggle","Ligar / desligar Sound X",Keys.O),new ShortcutDefinition("atmos-overlay","Sound X: mostrar / ocultar objetos",Keys.Shift|Keys.O)};}
  static Keys NormalizeShortcut(Keys key){int code=(int)(key&Keys.KeyCode);if(code>=96&&code<=105)return (key&Keys.Modifiers)|(Keys)(code-48);return key;}
  static string KeyLabel(Keys key){if(key==Keys.None)return "Sem atalho";Keys code=key&Keys.KeyCode;string label=code==Keys.Space?"Espaço":code==Keys.Left?"←":code==Keys.Right?"→":code==Keys.Up?"↑":code==Keys.Down?"↓":code==Keys.Back?"Backspace":code==Keys.OemOpenBrackets?"[":code==Keys.OemCloseBrackets?"]":new KeysConverter().ConvertToString(code);return ((key&Keys.Control)!=0?"Ctrl+":"")+((key&Keys.Alt)!=0?"Alt+":"")+((key&Keys.Shift)!=0?"Shift+":"")+label;}
- void InitShortcuts(){shortcuts=DefaultShortcuts();try{var saved=json.Deserialize<Dictionary<string,int>>(File.ReadAllText(ShortcutPath));var used=new HashSet<Keys>();foreach(var item in shortcuts){int key;if(saved.TryGetValue(item.Id,out key))item.Key=NormalizeShortcut((Keys)key);if(item.Key!=Keys.None&&!used.Add(item.Key))item.Key=Keys.None;}}catch{}}
+ void InitShortcuts(){shortcuts=DefaultShortcuts();try{var saved=json.Deserialize<Dictionary<string,int>>(File.ReadAllText(ShortcutPath));
+  // Migração 2026-12-19: O e Shift+O inverteram de função. Só troca quem
+  // tinha salvo exatamente o par padrão antigo; personalização de verdade fica.
+  int savedOverlay,savedToggle;
+  if(saved.TryGetValue("atmos-overlay",out savedOverlay)&&saved.TryGetValue("atmos-toggle",out savedToggle)
+   &&NormalizeShortcut((Keys)savedOverlay)==Keys.O&&NormalizeShortcut((Keys)savedToggle)==(Keys.Shift|Keys.O)){
+   saved["atmos-overlay"]=(int)(Keys.Shift|Keys.O);saved["atmos-toggle"]=(int)Keys.O;}
+var used=new HashSet<Keys>();foreach(var item in shortcuts){int key;if(saved.TryGetValue(item.Id,out key))item.Key=NormalizeShortcut((Keys)key);if(item.Key!=Keys.None&&!used.Add(item.Key))item.Key=Keys.None;}}catch{}}
  bool DispatchShortcut(Keys key,bool repeat){key=NormalizeShortcut(key);foreach(var item in shortcuts)if(item.Key!=Keys.None&&item.Key==key){if(!repeat||item.Id.EndsWith("-up")||item.Id.EndsWith("-down")||item.Id.StartsWith("seek-"))InvokeShortcut(item.Id);return true;}return false;}
  void InvokeShortcut(string id){string[] picture={"contrast","brightness","gamma","saturation"};foreach(string property in picture)if(id==property+"-down"||id==property+"-up"){int digit=Array.IndexOf(picture,property)*2+(id.EndsWith("-up")?2:1);Send("script-message","fua-user-shortcut",digit.ToString());return;}
  switch(id){case "pause":Send("script-message","fua-player-cancel-preview");Send("cycle","pause");break;case "seek-back":Send("seek","-5");break;case "seek-forward":Send("seek","5");break;case "seek-back-large":Send("seek","-30");break;case "seek-forward-large":Send("seek","30");break;
@@ -30,10 +37,12 @@ partial class FuaNative {
   Send("set","sub-delay",delay.ToString(System.Globalization.CultureInfo.InvariantCulture));
   Send("show-text","Legenda: "+delay.ToString("+0.0;-0.0;0.0")+" s");
   break;
- case "speed-down":case "speed-up":Send("set","speed",Math.Max(.25,Math.Min(3,Math.Round(Number("speed")+(id=="speed-up"?.1:-.1),2))).ToString(System.Globalization.CultureInfo.InvariantCulture));break;case "speed-reset":Send("set","speed","1");break;case "screenshot":HandleUi("screenshot");break;case "rtx":HandleUi("rtx");break;case "hdr-xp":HandleUi("hdr-xp");break;case "information":Send("script-message","fua-stats-cycle");break;
+ case "speed-down":case "speed-up":Send("set","speed",Math.Max(.25,Math.Min(3,Math.Round(Number("speed")+(id=="speed-up"?.1:-.1),2))).ToString(System.Globalization.CultureInfo.InvariantCulture));break;case "speed-reset":Send("set","speed","1");break;case "screenshot":HandleUi("screenshot");break;case "rtx":HandleUi("rtx");break;case "hdr-xp":HandleUi("hdr-xp");break;case "information":Send("script-message","fua-stats-cycle");break;case "atmos-toggle":ToggleSpatialAtmos();break;case "atmos-overlay":if(spatialAtmosActive)Send("script-binding","omniphony_overlay/toggle");else Send("show-text","Sound X desligado (Configurações → Áudio)","2500");break;
  case "image-reset":foreach(string property in picture){if(property=="brightness")SetBaseBrightness(0);else Send("set",property,"0");}break;case "shortcuts":EditShortcuts();break;case "open":using(var dialog=new OpenFileDialog()){dialog.Filter="Vídeos|*.mkv;*.mp4;*.avi;*.webm;*.mov|Todos|*.*";if(dialog.ShowDialog(this)==DialogResult.OK)Open(dialog.FileName,0);}break;
  }}
- void EditShortcuts(){bool wasPaused=Get("pause")=="yes";Send("set","pause","yes");var draft=new List<ShortcutDefinition>();foreach(var item in shortcuts)draft.Add(new ShortcutDefinition(item.Id,item.Label,item.Key));
+ void EditShortcuts(){
+  // Atalhos também não pausam: o filtro só dispara com o player em primeiro plano.
+  var draft=new List<ShortcutDefinition>();foreach(var item in shortcuts)draft.Add(new ShortcutDefinition(item.Id,item.Label,item.Key));
  using(var editor=new Form()){editor.Text="Fua Player · Atalhos";editor.Icon=Icon;editor.StartPosition=FormStartPosition.CenterParent;float scale;using(var graphics=CreateGraphics())scale=graphics.DpiX/96f;Rectangle work=Screen.FromControl(this).WorkingArea;editor.AutoScaleMode=AutoScaleMode.None;editor.Size=new Size(Math.Min((int)(850*scale),(int)(work.Width*.92)),Math.Min((int)(680*scale),(int)(work.Height*.92)));editor.MinimumSize=new Size(Math.Min((int)(640*scale),editor.Width),Math.Min((int)(450*scale),editor.Height));editor.BackColor=Color.FromArgb(12,18,27);editor.ForeColor=Color.White;editor.Font=new Font("Segoe UI",10);editor.KeyPreview=true;editor.MinimizeBox=false;editor.MaximizeBox=false;
  var table=new DataGridView();table.Dock=DockStyle.Fill;table.BackgroundColor=editor.BackColor;table.BorderStyle=BorderStyle.None;table.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;table.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;table.DefaultCellStyle.Padding=new Padding((int)(10*scale),0,0,0);table.ColumnHeadersDefaultCellStyle.Padding=new Padding((int)(10*scale),0,0,0);table.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(15,23,33);table.ReadOnly=true;table.AllowUserToAddRows=false;table.AllowUserToDeleteRows=false;table.RowHeadersVisible=false;table.SelectionMode=DataGridViewSelectionMode.FullRowSelect;table.MultiSelect=false;table.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;table.EnableHeadersVisualStyles=false;table.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(25,38,53);table.ColumnHeadersDefaultCellStyle.ForeColor=Color.White;table.DefaultCellStyle.BackColor=editor.BackColor;table.DefaultCellStyle.ForeColor=Color.White;table.DefaultCellStyle.SelectionBackColor=Color.FromArgb(36,66,88);table.DefaultCellStyle.SelectionForeColor=Color.White;table.GridColor=Color.FromArgb(30,43,59);table.RowTemplate.Height=(int)(34*scale);table.ColumnHeadersHeight=(int)(34*scale);table.ShowCellToolTips=false;table.Columns.Add("action","Ação");table.Columns.Add("key","Atalho");table.Columns[0].FillWeight=70;table.Columns[1].FillWeight=30;foreach(var item in draft)table.Rows.Add(item.Label,KeyLabel(item.Key));editor.Controls.Add(table);
  var help=new Label();help.Dock=DockStyle.Top;help.Height=(int)(75*scale);help.Padding=new Padding((int)(16*scale),(int)(10*scale),(int)(12*scale),0);help.Text="Selecione uma ação e clique em Trocar tecla.\nConflitos são avisados antes de salvar. Teclado numérico também funciona.";editor.Controls.Add(help);
@@ -43,11 +52,11 @@ partial class FuaNative {
  button("Trocar tecla",()=>beginCapture());table.CellDoubleClick+=(s,e)=>{if(e.RowIndex>=0)beginCapture();};
  button("Remover",()=>{capture=-1;if(table.CurrentRow==null)return;int n=table.CurrentRow.Index;draft[n].Key=Keys.None;table.Rows[n].Cells[1].Value=KeyLabel(Keys.None);});
  button("Restaurar padrões",()=>{capture=-1;help.Text="Padrões restaurados. Clique em Salvar para aplicar.";var defaults=DefaultShortcuts();for(int i=0;i<draft.Count;i++){draft[i].Key=defaults[i].Key;table.Rows[i].Cells[1].Value=KeyLabel(draft[i].Key);}});
- button("Salvar",()=>{if(capture>=0)return;try{var data=new Dictionary<string,int>();foreach(var item in draft)data[item.Id]=(int)item.Key;File.WriteAllText(ShortcutPath+".tmp",json.Serialize(data));if(File.Exists(ShortcutPath))File.Copy(ShortcutPath,ShortcutPath+".bak",true);File.Copy(ShortcutPath+".tmp",ShortcutPath,true);File.Delete(ShortcutPath+".tmp");shortcuts=draft;editor.DialogResult=DialogResult.OK;editor.Close();}catch{help.Text="Não foi possível salvar os atalhos. As teclas anteriores continuam ativas.";}});
+ button("Salvar",()=>{if(capture>=0)return;try{var data=new Dictionary<string,int>();foreach(var item in draft)data[item.Id]=(int)item.Key;if(File.Exists(ShortcutPath))File.Copy(ShortcutPath,ShortcutPath+".bak",true);WriteTextAtomic(ShortcutPath,json.Serialize(data));shortcuts=draft;editor.DialogResult=DialogResult.OK;editor.Close();}catch{help.Text="Não foi possível salvar os atalhos. As teclas anteriores continuam ativas.";}});
  button("Cancelar",()=>editor.Close());
  editor.KeyDown+=(s,e)=>{if(capture<0)return;e.Handled=true;e.SuppressKeyPress=true;if(e.KeyCode==Keys.Escape){capture=-1;help.Text="Captura cancelada.";return;}if(e.KeyCode==Keys.ControlKey||e.KeyCode==Keys.ShiftKey||e.KeyCode==Keys.Menu)return;Keys key=NormalizeShortcut(e.KeyData);if(key==(Keys.Alt|Keys.F4)||e.KeyCode==Keys.LWin||e.KeyCode==Keys.RWin){help.Text="Essa combinação é reservada pelo Windows. Escolha outra tecla.";return;}foreach(var item in draft)if(item!=draft[capture]&&item.Key==key){help.Text="Conflito: "+KeyLabel(key)+" já está em “"+item.Label+"”. Escolha outra tecla.";return;}draft[capture].Key=key;table.Rows[capture].Cells[1].Value=KeyLabel(key);capture=-1;help.Text="Atalho alterado. Clique em Salvar para aplicar.";};
- uint darkTitle=1;DwmSetWindowAttribute(editor.Handle,20,ref darkTitle,sizeof(uint));editor.ShowDialog(this);
- }Send("set","pause",wasPaused?"yes":"no");video.Focus();}
+ uint darkTitle=1;DwmSetWindowAttribute(editor.Handle,20,ref darkTitle,sizeof(uint));modalOpen=true;try{editor.ShowDialog(this);}finally{modalOpen=false;}
+ }video.Focus();}
  Action BuildShortcutSettings(Form editor,Panel page,float scale){
  editor.KeyPreview=true;
  var draft=new List<ShortcutDefinition>();
@@ -66,10 +75,7 @@ partial class FuaNative {
   if(capture>=0)throw new Exception("Conclua ou cancele a captura da tecla antes de salvar.");
   var data=new Dictionary<string,int>();
   foreach(var item in draft)data[item.Id]=(int)item.Key;
-  string temp=ShortcutPath+".tmp";
-  File.WriteAllText(temp,json.Serialize(data));
-  File.Copy(temp,ShortcutPath,true);
-  File.Delete(temp);
+  WriteTextAtomic(ShortcutPath,json.Serialize(data));
   shortcuts=draft;
  };
  }

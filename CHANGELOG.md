@@ -1,3 +1,11 @@
+# Fua Player 2.4.0
+
+- Sound X (experimental): objetos de altura Dolby Atmos/DTS:X renderizados para fone comum, logo e ícone SX na barra, O liga/desliga e Shift+O mostra/oculta os pontos dos objetos. Componente baixado separadamente na primeira ativação, por licenciamento; não é Dolby Atmos oficial/certificado.
+- Equalizador de áudio de 10 bandas com presets, ao vivo e salvo.
+- Configurações não pausam mais o filme.
+- Limpeza de arquivos desnecessários e correções de estabilidade em todo o player.
+- Fua Player Lite com repositório próprio: https://github.com/danielfua/fua-player-lite
+
 # Fua Player 2.3.0
 
 - HDR XP opcional, desligado ao iniciar, com ciclo sem compensação/−1/−2 pelo botão ou Shift+H.

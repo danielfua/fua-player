@@ -139,7 +139,7 @@ partial class FuaNative
     DateTime hdrXpPeakSaveAt;
     void SaveHdrXpPeaks() {
         if(!hdrXpPeakDirty)return;
-        try{System.IO.File.WriteAllText(DataFile("hdr-xp-peaks.json"),json.Serialize(hdrXpPeaks));hdrXpPeakDirty=false;}catch{}
+        try{WriteTextAtomic(DataFile("hdr-xp-peaks.json"),json.Serialize(hdrXpPeaks));hdrXpPeakDirty=false;}catch{}
     }
     System.Collections.Generic.Dictionary<string,int> hdrXpPeaks=new System.Collections.Generic.Dictionary<string,int>();
     void PublishHdrXpPeak() {
@@ -245,7 +245,7 @@ partial class FuaNative
     void SetHdrOutputMode(string mode)
     {
         if (mode != "auto" && mode != "direct" && mode != "processed") return;
-        System.IO.File.WriteAllText(DataFile("hdr-output.json"), json.Serialize(new { mode = mode }));
+        WriteTextAtomic(DataFile("hdr-output.json"), json.Serialize(new { mode = mode }));
         hdrOutputMode = mode;
         hdrOutputPolicy = null;
         ApplyHdrOutput();
@@ -328,9 +328,15 @@ partial class FuaNative
         ApplyHdrOutput();
     }
 
+    string rtxFilterKey;
     void UpdateRtxFilter()
     {
         string transfer = ready ? Get("video-params/gamma") : "";
+        // O tick de 200 ms chama isto sempre; sem mudança de entrada, nada
+        // muda na saída (ApplyHdrOutput tem o próprio cache de política).
+        string key = transfer + "|" + hdrDisplay + "|" + rtxRequested + "|" + ready;
+        if (key == rtxFilterKey) return;
+        rtxFilterKey = key;
         bool nativeHdr = transfer == "pq" || transfer == "hlg";
         ApplyHdrOutput();
         bool enable = hdrDisplay == true && rtxRequested && transfer.Length > 0 && !nativeHdr;
